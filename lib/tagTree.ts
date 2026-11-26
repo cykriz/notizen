@@ -21,7 +21,8 @@ export function normalizeTagPath(raw: string): string {
 // True when an ALREADY normalized path may be written onto a note as a tag: it has to
 // carry at least one segment, and none of them may collide with a synthetic folder.
 // Callers run normalizeTagPath first — the two belong together at every write site
-// (TagInput, CreateTagFolderDialog, the palette's create row).
+// (TagInput, CreateTagFolderDialog, the palette's create row, the API-key writes in
+// lib/apiScope.ts).
 export const isCreatableTagPath = (path: string): boolean => path !== '' && !pathHasReservedSegment(path);
 
 // Drops the last segment of a tag path — the parent folder.
@@ -145,12 +146,17 @@ export function getNotesAtPath(notes: NoteSummary[], path: string): NoteSummary[
   return notes.filter((n) => isNoteAtPath(n, path));
 }
 
+// True when one of the note's tags is the folder `path` or lies below it. No root
+// special case: callers decide what '' means (sidebar: everything; API scope: nothing).
+export const isNoteUnderPath = (note: Pick<NoteSummary, 'tags'>, path: string): boolean =>
+  note.tags.some((t) => isTagOnOrUnder(t, path));
+
 export function getNotesUnderPath(notes: NoteSummary[], path: string): NoteSummary[] {
   if (path === '') {
     return notes;
   }
 
-  return notes.filter((n) => n.tags.some((t) => isTagOnOrUnder(t, path)));
+  return notes.filter((n) => isNoteUnderPath(n, path));
 }
 
 export function listAllTags(notes: NoteSummary[]): string[] {

@@ -9,4 +9,10 @@ services:
       - './data:/app/data'
     environment:
       NOTES_ROOT: /app/data
+      # API key for external clients (README › Authentication). Real values live in
+      # the NAS-side .env next to this file — never here: this file is public and
+      # the deploy overwrites it.
+      NOTIZEN_API_KEY: ${NOTIZEN_API_KEY:-}
+      NOTIZEN_API_USER: ${NOTIZEN_API_USER:-}
+      NOTIZEN_API_TAG_SCOPE: ${NOTIZEN_API_TAG_SCOPE:-corpus}
     restart: always

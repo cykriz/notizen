@@ -154,15 +154,37 @@ export const withNoteLock = createKeyedLock();
 // run one at a time, without blocking other users.
 export const withTodosLock = createKeyedLock();
 
-export async function findSlugByNoteId(noteId: string, root: string): Promise<string | null> {
+export interface NoteEntry {
+  slug: string;
+  data: Record<string, unknown>;
+  content: string;
+}
+
+/**
+ * The one walk over a user's note folders: yields each readable note.md with its
+ * parsed frontmatter and body. listNotes, listNotesWithContent and
+ * findSlugByNoteId all iterate this instead of repeating the readdir loop.
+ */
+export async function* readNoteEntries(root: string): AsyncGenerator<NoteEntry> {
   await ensureDir(notesDir(root));
   const entries = await fs.readdir(notesDir(root), { withFileTypes: true });
-  const dirs = entries.filter((e) => e.isDirectory());
 
-  for (const dir of dirs) {
+  for (const dir of entries) {
+    if (!dir.isDirectory()) {
+      continue;
+    }
+
     const parsed = await readNoteFrontmatter(dir.name, root);
-    if (parsed?.data.id === noteId) {
-      return dir.name;
+    if (parsed !== null) {
+      yield { slug: dir.name, ...parsed };
+    }
+  }
+}
+
+export async function findSlugByNoteId(noteId: string, root: string): Promise<string | null> {
+  for await (const entry of readNoteEntries(root)) {
+    if (entry.data.id === noteId) {
+      return entry.slug;
     }
   }
 

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getUserSession } from '@/lib/auth';
+import { getApiSession } from '@/lib/auth';
+import { filterNotesForCtx } from '@/lib/apiScope';
 import { errorResponse } from '@/lib/apiHelpers';
 import { getUserSettings } from '@/lib/fsUserSettings';
 import { listTrashedNotes } from '@/lib/fsTrash';
@@ -11,7 +12,8 @@ import { revokeShare } from '@/lib/fsShares';
 // Returns both kinds; each sidebar renders only its own (notes vs todos).
 export async function GET() {
   try {
-    const { root, username } = await getUserSession();
+    const session = await getApiSession();
+    const { root, username } = session;
     const { retentionDays } = await getUserSettings(root);
     // Auto-purge permanently deletes note dirs → revoke their shares too (matches
     // the manual empty/permanent-delete paths). revokeShare is a no-op for unshared
@@ -25,7 +27,8 @@ export async function GET() {
       ),
     );
     const [notes, todos] = await Promise.all([listTrashedNotes(root), listTrashedTodos(root)]);
-    return NextResponse.json({ retentionDays, notes, todos });
+    // A key session sees only trashed notes in its tag scope; todos are never scoped.
+    return NextResponse.json({ retentionDays, notes: filterNotesForCtx(session, notes), todos });
   } catch (err) {
     return errorResponse(err);
   }

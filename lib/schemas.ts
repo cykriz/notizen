@@ -14,7 +14,7 @@ const AttachmentSchema = z.object({
   relativePath: z.string(),
 });
 
-const NoteSummarySchema = z.object({
+export const NoteSummarySchema = z.object({
   id: z.string(),
   slug: z.string(),
   title: z.string(),

@@ -7,7 +7,6 @@ import { deleteRemovedImages } from './fsImageCleanup';
 import { byUpdatedAtDesc } from './utils';
 import {
   NotFoundError,
-  notesDir,
   noteDir,
   noteMdPath,
   attachmentsDir,
@@ -18,6 +17,7 @@ import {
   parseTags,
   parsePinned,
   findSlugByNoteId,
+  readNoteEntries,
   withNoteLock,
 } from './fsHelpers';
 
@@ -31,29 +31,19 @@ export {
 } from './fsAttachments';
 
 export async function listNotes(root: string): Promise<NoteSummary[]> {
-  await ensureDir(notesDir(root));
-  const entries = await fs.readdir(notesDir(root), { withFileTypes: true });
-  const dirs = entries.filter((e) => e.isDirectory());
-
   const summaries: NoteSummary[] = [];
-  for (const dir of dirs) {
-    const slug = dir.name;
-    const parsed = await readNoteFrontmatter(slug, root);
-    if (!parsed) {
-      continue;
-    }
-
-    const id = String(parsed.data.id);
+  for await (const { slug, data, content } of readNoteEntries(root)) {
+    const id = String(data.id);
     const attachments = await listAttachmentsBySlug(slug, root);
     summaries.push({
       id,
       slug,
-      title: String(parsed.data.title),
-      createdAt: String(parsed.data.createdAt),
-      updatedAt: String(parsed.data.updatedAt),
-      attachmentCount: countVisibleAttachments(attachments, parsed.content, id),
-      tags: parseTags(parsed.data.tags),
-      pinned: parsePinned(parsed.data.pinned),
+      title: String(data.title),
+      createdAt: String(data.createdAt),
+      updatedAt: String(data.updatedAt),
+      attachmentCount: countVisibleAttachments(attachments, content, id),
+      tags: parseTags(data.tags),
+      pinned: parsePinned(data.pinned),
     });
   }
 

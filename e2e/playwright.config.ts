@@ -13,6 +13,10 @@ export const TEST_NOTES_ROOT = testNotesRoot;
 export const TEST_USER = { username: 'testuser', password: 'testpass123' };
 export const TEST_PORT = 3100;
 export const STORAGE_STATE = path.join(__dirname, '.auth', 'user.json');
+// API-key access (lib/apiKey.ts). A locally reused dev server needs the same three
+// env values, otherwise e2e/tests/api-key.spec.ts fails on the 401/404 paths.
+export const TEST_API_KEY = 'e2e-api-key-0123456789-abcdefghijklmnop';
+export const TEST_API_SCOPE = 'corpus';
 
 const isCI = (process.env.CI ?? '') !== '';
 
@@ -59,7 +63,13 @@ export default defineConfig({
     url: `http://localhost:${TEST_PORT.toString()}`,
     cwd: path.join(__dirname, '..'),
     reuseExistingServer: !isCI,
-    env: { ...process.env, NOTES_ROOT: testNotesRoot },
+    env: {
+      ...process.env,
+      NOTES_ROOT: testNotesRoot,
+      NOTIZEN_API_KEY: TEST_API_KEY,
+      NOTIZEN_API_USER: TEST_USER.username,
+      NOTIZEN_API_TAG_SCOPE: TEST_API_SCOPE,
+    },
     timeout: 90_000,
   },
 });

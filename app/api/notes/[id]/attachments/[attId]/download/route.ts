@@ -3,7 +3,7 @@ import fs from 'fs/promises';
 import { createReadStream } from 'fs';
 import { Readable } from 'stream';
 import { getAttachmentFilePath } from '@/lib/fsNotes';
-import { getUserDataDir } from '@/lib/auth';
+import { getNoteSession } from '@/lib/apiSession';
 import { errorResponse } from '@/lib/apiHelpers';
 import { contentDisposition } from '@/lib/contentDisposition';
 
@@ -64,8 +64,8 @@ function parseRange(header: string | null, size: number): ByteRange | null | 'un
 
 export async function GET(request: NextRequest, { params }: RouteParams) {
   try {
-    const root = await getUserDataDir();
     const { id, attId } = await params;
+    const { root } = await getNoteSession(id);
     const { filePath, fileName, mimeType } = await getAttachmentFilePath(id, attId, root);
 
     const stat = await fs.stat(filePath);

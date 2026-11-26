@@ -1,22 +1,16 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { z } from 'zod';
 import { listNotes, createNote } from '@/lib/fsNotes';
-import { getUserDataDir } from '@/lib/auth';
+import { getApiSession } from '@/lib/auth';
 import { errorResponse, formatZodError } from '@/lib/apiHelpers';
-
-const CreateNoteSchema = z.object({
-  title: z.string().min(1),
-  content: z.string(),
-  tags: z.array(z.string()).optional(),
-  id: z.uuid().optional(),
-});
+import { CreateNoteSchema } from '@/lib/apiSchemas';
+import { filterNotesForCtx, scopeNoteInput } from '@/lib/apiScope';
 
 export async function GET() {
   try {
-    const root = await getUserDataDir();
-    const notes = await listNotes(root);
-    return NextResponse.json(notes);
+    const session = await getApiSession();
+    const notes = await listNotes(session.root);
+    return NextResponse.json(filterNotesForCtx(session, notes));
   } catch (err) {
     return errorResponse(err);
   }
@@ -24,7 +18,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const root = await getUserDataDir();
+    const session = await getApiSession();
     const body: unknown = await request.json();
     const parsed = CreateNoteSchema.safeParse(body);
 
@@ -35,7 +29,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const note = await createNote(parsed.data, root);
+    const input = scopeNoteInput(session, parsed.data, { isCreate: true });
+    const note = await createNote(input, session.root);
     revalidatePath('/notes');
     return NextResponse.json(note, { status: 201 });
   } catch (err) {

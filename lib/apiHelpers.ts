@@ -4,6 +4,7 @@ import type { SyncEntityType } from './types';
 import { SYNC_ENTITY } from './constants';
 import { NotFoundError } from './fsHelpers';
 import { UnauthorizedError } from './auth';
+import { ScopeInputError } from './apiScope';
 
 /**
  * Narrows the `[type]` path param of the trash routes. A type guard rather than
@@ -24,7 +25,7 @@ export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Unknown error';
 }
 
-/** Return a JSON error response. NotFoundError → 404, UnauthorizedError → 401. */
+/** Return a JSON error response. NotFoundError → 404, UnauthorizedError → 401, ScopeInputError → 400. */
 export function errorResponse(err: unknown): NextResponse {
   const message = errorMessage(err);
   let status = 500;
@@ -32,6 +33,8 @@ export function errorResponse(err: unknown): NextResponse {
     status = 404;
   } else if (err instanceof UnauthorizedError) {
     status = 401;
+  } else if (err instanceof ScopeInputError) {
+    status = 400;
   }
 
   return NextResponse.json({ error: message }, { status });

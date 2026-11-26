@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { verifyPassword } from '@/lib/users';
-import { createSessionCookie } from '@/lib/auth';
+import { createSessionCookie } from '@/lib/sessionCookie';
 import { AUTH_COOKIE_NAME, AUTH_COOKIE_MAX_AGE } from '@/lib/constants';
 import { createLoginRateLimit } from '@/lib/loginRateLimit';
 import { LOGIN_PATH } from '@/lib/pathConstants';

@@ -126,3 +126,20 @@ export interface TrashResponse {
   notes: TrashedNote[];
   todos: TrashedTodo[];
 }
+
+// How a request authenticated: the session cookie (the app itself) or the API key
+// (external clients such as Claude). See lib/requestAuth.ts and AUTH_VIA.
+export type AuthVia = 'cookie' | 'apiKey';
+
+export interface AuthIdentity {
+  username: string;
+  via: AuthVia;
+}
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+export interface ApiOperation {
+  method: HttpMethod;
+  // OpenAPI-style template: `{id}` matches exactly one non-empty path segment.
+  path: string;
+}

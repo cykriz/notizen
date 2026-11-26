@@ -11,25 +11,31 @@ Next.js 16 renamed middleware to proxy. The file exports `proxy(request)` and a 
 - Static files needed before login (PWA/touch icons — iOS fetches them on "Add to Home Screen" without a session) must live in `public/icons/`; anything else in the `public/` root (except `/manifest.webmanifest`, listed by name) is behind auth. Guarded by `e2e/tests/pwa-icons.spec.ts`
 - Responses under `/share/` additionally get `Cache-Control: private, max-age=0, must-revalidate` so revocation/expiry take effect immediately
 - **No users configured** → redirect to `/setup` (API routes get 401)
-- **No/invalid session** → redirect to `/login` (API routes get 401)
-- Validates session cookie signature + expiry + password-hash prefix match
+- **Auth decision** → `resolveRequestAuth(authorizationHeader, cookie)` (`lib/requestAuth.ts`), the same function `lib/auth.ts` uses, so proxy and handlers cannot disagree. A `Bearer` header means key-only (the cookie is ignored); any other `Authorization` header is ignored and the cookie decides (signature + expiry + user + password-hash prefix)
+- **No/invalid credential** → redirect to `/login` (API routes get 401)
+- **API key on a page** (outside `/api/`) → redirect to `/login`. Whether an API handler accepts the key is the handler's opt-in (`getApiSession`), not the proxy's
 
-## Session Cookies (`lib/auth.ts`)
+## Session Cookies (`lib/sessionCookie.ts`)
 
-HMAC-SHA256 signed cookies. Format: `base64url(payload).base64url(signature)`.
+HMAC-SHA256 signed cookies. Format: `base64url(payload).base64url(signature)`. The module is free of Next imports so the proxy, `lib/requestAuth.ts` and bun tests can load it.
 
 Payload: `{ sub: username, phash: passwordHashPrefix, exp: unixTimestamp }`
 
 | Function | Purpose |
 |---|---|
-| `createSessionCookie(username, hash)` | Create signed cookie |
-| `verifySessionCookie(cookie)` | Verify signature + expiry → `SessionData \| null` |
-| `getSessionUsername()` | Read + validate cookie from `next/headers` |
-| `getUserDataDir()` | Authenticated user's data dir, throws `UnauthorizedError` or `NoUsersConfiguredError` |
-| `getUserSession()` | `{ root, username }` — throws same auth errors as above |
-| `requireAuth()` / `requireAuthSession()` | Same as above but redirect to `/login` on auth errors only; non-auth errors propagate to the nearest error boundary |
+| `createSessionCookie(username, hash)` | Create signed cookie (`lib/sessionCookie.ts`) |
+| `verifySessionCookie(cookie)` | Verify signature + expiry → `SessionData \| null` (`lib/sessionCookie.ts`) |
+| `resolveRequestAuth(header, cookie)` | The one auth decision → `{ username, via } \| null` (`lib/requestAuth.ts`) |
+| `getSessionUsername()` | Cookie-only, from `next/headers` (`lib/auth.ts`) |
+| `getUserSession()` / `getUserDataDir()` | Cookie-only `{ root, username }` / root; throw `UnauthorizedError` or `NoUsersConfiguredError` |
+| `getApiSession()` | Cookie **or** API key → `{ root, username, via }`. Only the handlers in `API_KEY_OPERATIONS` call it (`lib/apiSurface.test.ts`) |
+| `requireAuth()` / `requireAuthSession()` | Cookie-only, redirect to `/login` on auth errors only; non-auth errors propagate to the nearest error boundary |
 
 Secret stored at `NOTES_ROOT/.auth/secret.key` (auto-generated on first use).
+
+## API Key (`lib/apiKey.ts`)
+
+`resolveApiKeyUser(token)` compares SHA-256 digests with `timingSafeEqual` against `NOTIZEN_API_KEY` and maps to `NOTIZEN_API_USER`. Both, plus the tag scope `NOTIZEN_API_TAG_SCOPE`, are hand-set container env (NAS `.env` → `docker-compose.yml`); unset or shorter than 32 characters = off, and a set-but-unusable configuration logs instead of failing silently. Revocation: change the env and `docker compose up -d`. Scope and the key surface: `architecture` › `routes.md` § API contract.
 
 ## User Management (`lib/users.ts`)
 

@@ -1,20 +1,9 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { z } from 'zod';
 import { getTodo, updateTodo, deleteTodo } from '@/lib/fsTodos';
-import { getUserDataDir } from '@/lib/auth';
-import { TodoQuadrantInputSchema } from '@/lib/quadrantAlias';
+import { getApiSession } from '@/lib/auth';
 import { checkConflict, errorResponse, formatZodError, idempotentDelete } from '@/lib/apiHelpers';
-
-const UpdateTodoSchema = z.object({
-  title: z.string().min(1).optional(),
-  description: z.string().nullable().optional(),
-  dueDate: z.string().nullable().optional(),
-  linkedNoteIds: z.array(z.string()).nullable().optional(),
-  quadrant: TodoQuadrantInputSchema.optional(),
-  order: z.number().optional(),
-  completed: z.boolean().optional(),
-});
+import { UpdateTodoSchema } from '@/lib/apiSchemas';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -22,7 +11,7 @@ interface RouteParams {
 
 export async function GET(_request: NextRequest, { params }: RouteParams) {
   try {
-    const root = await getUserDataDir();
+    const { root } = await getApiSession();
     const { id } = await params;
     const todo = await getTodo(id, root);
 
@@ -38,7 +27,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
-    const root = await getUserDataDir();
+    const { root } = await getApiSession();
     const { id } = await params;
     const body: unknown = await request.json();
     const parsed = UpdateTodoSchema.safeParse(body);
@@ -63,7 +52,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
 export async function DELETE(_request: NextRequest, { params }: RouteParams) {
   try {
-    const root = await getUserDataDir();
+    const { root } = await getApiSession();
     const { id } = await params;
     const response = await idempotentDelete(() => deleteTodo(id, root));
     revalidatePath('/todos');

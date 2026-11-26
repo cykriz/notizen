@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { AUTH_COOKIE_NAME, OFFLINE_PATH, SHARE_CACHE_CONTROL, SHARE_PATH_PREFIX } from '@/lib/constants';
 import { LOGIN_PATH, SETUP_PATH } from '@/lib/pathConstants';
-import { isAuthEnabled, getUser, getPasswordHashPrefix } from '@/lib/users';
-import { verifySessionCookie } from '@/lib/auth';
+import { isAuthEnabled } from '@/lib/users';
+import { resolveRequestAuth } from '@/lib/requestAuth';
+import { AUTH_VIA } from '@/lib/apiKeyConstants';
 
 const PUBLIC_PREFIXES = [
   LOGIN_PATH,
@@ -16,6 +17,10 @@ const PUBLIC_PREFIXES = [
   '/favicon.ico',
   SHARE_PATH_PREFIX,
 ];
+
+function isApiPath(pathname: string): boolean {
+  return pathname.startsWith('/api/');
+}
 
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
@@ -44,25 +49,26 @@ export async function proxy(request: NextRequest) {
   const hasUsers = await isAuthEnabled();
 
   if (!hasUsers) {
-    if (pathname.startsWith('/api/')) {
+    if (isApiPath(pathname)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     return NextResponse.redirect(new URL(SETUP_PATH, request.url));
   }
 
-  const cookie = request.cookies.get(AUTH_COOKIE_NAME)?.value;
-  if (cookie === undefined) {
+  // One decision shared with lib/auth.ts (see lib/requestAuth.ts): a Bearer key
+  // wins over the cookie. Whether a handler accepts the key is the handler's
+  // opt-in (getApiSession); the proxy only keeps the key off pages, so a page
+  // hit with a key redirects to /login instead of erroring in the cookie-only layout.
+  const identity = await resolveRequestAuth(
+    request.headers.get('authorization'),
+    request.cookies.get(AUTH_COOKIE_NAME)?.value,
+  );
+  if (identity === null) {
     return deny(request);
   }
 
-  const session = await verifySessionCookie(cookie);
-  if (!session) {
-    return deny(request);
-  }
-
-  const user = await getUser(session.username);
-  if (!user || getPasswordHashPrefix(user.hash) !== session.phash) {
+  if (identity.via === AUTH_VIA.API_KEY && !isApiPath(pathname)) {
     return deny(request);
   }
 
@@ -70,7 +76,7 @@ export async function proxy(request: NextRequest) {
 }
 
 function deny(request: NextRequest): NextResponse {
-  if (request.nextUrl.pathname.startsWith('/api/')) {
+  if (isApiPath(request.nextUrl.pathname)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

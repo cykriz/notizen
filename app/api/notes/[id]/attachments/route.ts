@@ -1,15 +1,15 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { listAttachments, saveAttachment, getNote } from '@/lib/fsNotes';
-import { getUserDataDir } from '@/lib/auth';
+import { getNoteSession } from '@/lib/apiSession';
 import { errorResponse } from '@/lib/apiHelpers';
 
 interface RouteParams { params: Promise<{ id: string }> }
 
 export async function GET(_request: NextRequest, { params }: RouteParams) {
   try {
-    const root = await getUserDataDir();
     const { id } = await params;
-    const note = await getNote(id, root);
+    const { root, note: loaded } = await getNoteSession(id);
+    const note = loaded ?? (await getNote(id, root));
 
     if (!note) {
       return NextResponse.json({ error: 'Note not found' }, { status: 404 });
@@ -24,8 +24,8 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 
 export async function POST(request: NextRequest, { params }: RouteParams) {
   try {
-    const root = await getUserDataDir();
     const { id } = await params;
+    const { root } = await getNoteSession(id);
     const formData = await request.formData();
     const file = formData.get('file');
 

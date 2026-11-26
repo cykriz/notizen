@@ -75,10 +75,13 @@ for without echo — that keeps it out of both your shell history and the termin
 
 ### Environment Variables
 
-| Variable     | Default       | Description                     |
-| ------------ | ------------- | ------------------------------- |
-| `NOTES_ROOT` | `./dev-notes` | Root directory for note storage |
-| `PORT`       | `3000`        | Server port                     |
+| Variable                | Default       | Description                                                        |
+| ----------------------- | ------------- | ------------------------------------------------------------------ |
+| `NOTES_ROOT`            | `./dev-notes` | Root directory for note storage                                    |
+| `PORT`                  | `3000`        | Server port                                                        |
+| `NOTIZEN_API_KEY`       | —             | API key for external clients; unset or under 32 characters = off   |
+| `NOTIZEN_API_USER`      | —             | User whose data the API key acts on                                |
+| `NOTIZEN_API_TAG_SCOPE` | —             | Top-level tag the key may see (compose default `corpus`); empty = no notes |
 
 ### Tests
 
@@ -206,214 +209,23 @@ Markdown content here...
 
 ## API Reference
 
-Base URL: `/api/notes`
+The API describes itself: **`GET /api/openapi.json`** returns an OpenAPI 3.1 document of
+every endpoint an API key may use — notes, full-text search, attachments (upload and
+download), todos, the trash list and restore. It is generated from the same zod schemas the
+routes validate with (`lib/apiSchemas.ts`, `lib/openapi*.ts`), so it cannot drift;
+`lib/apiSurface.test.ts` fails when a route is added without deciding whether the key may use
+it. Read the spec instead of a hand-written list here.
 
-### List Notes
-
-```
-GET /api/notes
-```
-
-Response: `NoteSummary[]`
-
-```json
-[
-  {
-    "id": "uuid",
-    "slug": "2026-02-20-my-note-a1b2c3",
-    "title": "My Note",
-    "createdAt": "2026-02-20T10:30:00.000Z",
-    "updatedAt": "2026-02-20T11:15:00.000Z",
-    "attachmentCount": 2,
-    "tags": ["dev/python", "ideas"],
-    "pinned": false
-  }
-]
-```
-
-### Create Note
+Cookie-only endpoints (the app itself; not reachable with an API key):
 
 ```
-POST /api/notes
-Content-Type: application/json
-
-{ "title": "New Note", "content": "# Hello", "tags": ["dev"] }
+GET    /api/user/settings                       # { "retentionDays": 30 }
+PUT    /api/user/settings                       # { "retentionDays": 7 } — 1–365, purges what falls outside
+DELETE /api/trash/:type/:id                     # delete one trashed item permanently
+DELETE /api/trash/:type                         # empty the trash for one type (note | todo)
+DELETE /api/notes/:id/attachments/:attId        # delete an attachment permanently
+POST   /api/health                              # public reachability probe: { "app": "notizen" }
 ```
-
-`tags` is optional (defaults to `[]`).
-
-Response: `Note` (201)
-
-### Get Note
-
-```
-GET /api/notes/:id
-```
-
-Response: `Note` (includes `content` and `attachments[]`)
-
-### Update Note
-
-```
-PUT /api/notes/:id
-Content-Type: application/json
-
-{ "title": "Updated Title", "content": "# Updated", "tags": ["dev"], "pinned": true }
-```
-
-All fields optional. Response: `Note`
-
-### Delete Note
-
-```
-DELETE /api/notes/:id
-```
-
-Moves the note to the trash (see [Trash](#trash)). Response: `{ "success": true }`
-
-### List Attachments
-
-```
-GET /api/notes/:id/attachments
-```
-
-Response: `Attachment[]`
-
-```json
-[
-  {
-    "id": "f4e5d6",
-    "originalName": "photo.png",
-    "mimeType": "image/png",
-    "size": 204800,
-    "relativePath": "attachments/f4e5d6_photo.png"
-  }
-]
-```
-
-### Upload Attachment
-
-```
-POST /api/notes/:id/attachments
-Content-Type: multipart/form-data
-
-file: <binary>
-```
-
-Response: `Attachment` (201)
-
-### Download Attachment
-
-```
-GET /api/notes/:id/attachments/:attId/download
-```
-
-Response: Binary file stream with appropriate `Content-Type` and `Content-Disposition` headers.
-
-### Delete Attachment
-
-```
-DELETE /api/notes/:id/attachments/:attId
-```
-
-Response: `{ "success": true }`
-
-### Todos
-
-Base URL: `/api/todos`
-
-#### List Todos
-
-```
-GET /api/todos
-```
-
-Response: `Todo[]`
-
-```json
-[
-  {
-    "id": "uuid",
-    "title": "Finish report",
-    "description": "Q1 summary",
-    "dueDate": "2026-03-01",
-    "quadrant": "do",
-    "completed": false,
-    "linkedNoteIds": ["uuid"],
-    "order": 1.5,
-    "createdAt": "2026-02-20T10:30:00.000Z",
-    "updatedAt": "2026-02-20T10:30:00.000Z"
-  }
-]
-```
-
-`linkedNoteIds` and `order` are optional. `order` ranks todos inside "Eingang"; a todo without
-it ranks by `createdAt`. Trashed todos are not part of this list.
-
-Quadrant values: `do` (shown as "Erledigen"), `inbox` (shown as "Eingang"). "Erledigt" is a
-third *column* derived from `completed`, never a stored quadrant. The retired value `delegate` is
-rescued to `inbox` on read and on write.
-
-#### Create Todo
-
-```
-POST /api/todos
-Content-Type: application/json
-
-{ "title": "New task", "quadrant": "do", "description": "optional" }
-```
-
-`description` and `dueDate` are optional. Response: `Todo` (201)
-
-#### Update Todo
-
-```
-PUT /api/todos/:id
-Content-Type: application/json
-
-{ "title": "Updated", "completed": true, "quadrant": "inbox" }
-```
-
-All fields optional. Response: `Todo`
-
-#### Delete Todo
-
-```
-DELETE /api/todos/:id
-```
-
-Moves the todo to the trash. Response: `{ "success": true }`
-
-### Trash
-
-Online-only; the service worker never caches these routes. `:type` is `note` or `todo`.
-
-```
-GET    /api/trash                       # { retentionDays, notes, todos } — also purges expired items
-POST   /api/trash/:type/:id/restore     # restore one item
-DELETE /api/trash/:type/:id             # delete one item permanently
-DELETE /api/trash/:type                 # empty the trash for one type
-```
-
-Trashed items carry a `trashedAt` timestamp. Responses: `{ "success": true }` unless noted.
-
-### User Settings
-
-```
-GET /api/user/settings                  # { "retentionDays": 30 }
-PUT /api/user/settings                  # { "retentionDays": 7 } — must be 1–365, otherwise 400
-```
-
-`PUT` purges items that fall outside the new retention and reports how many were purged as
-`purged: { notes, todos }` (counts).
-
-### Health
-
-```
-POST /api/health                        # { "app": "notizen" }
-```
-
-Public; used by the client to check whether the server is reachable.
 
 ### Share Links
 
@@ -427,8 +239,52 @@ GET /share/:token/attachments/:attId    # attachment of a shared note
 
 ### Authentication
 
-All API routes require a valid session cookie, except `POST /api/health`. Unauthenticated
-requests return `401`.
+Every API route requires a credential, except `POST /api/health`. Unauthenticated requests
+return `401`.
+
+- **Session cookie** — the app's own login; reaches every route.
+- **API key** — for external clients such as Claude. Opt-in per handler: only the endpoints
+  in `/api/openapi.json` accept it; pages, server actions, settings and permanent deletes
+  stay cookie-only. Send it as a header, never as a query parameter (reverse proxies log
+  URLs):
+
+  ```
+  Authorization: Bearer <key>
+  ```
+
+  A `Bearer` header always decides on its own — a valid cookie does not rescue a wrong key.
+
+**Tag scope.** The key sees only notes with a tag on or under `NOTIZEN_API_TAG_SCOPE`
+(default `corpus`); everything else answers `404`, including in the trash. Notes written
+with the key without such a tag get the scope tag added. Todos are not scoped. An empty
+scope gives the key no note access at all.
+
+**Setup on the NAS.** Generate a key once:
+
+```bash
+bun -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+Put it into a `.env` next to `docker-compose.yml` on the NAS (`REMOTE_DIR`). The deploy
+copies `docker-compose.yml` from this repo but never touches that `.env`:
+
+```
+NOTIZEN_API_KEY=<the generated key>
+NOTIZEN_API_USER=<username>
+# NOTIZEN_API_TAG_SCOPE=corpus   # only to override the default
+```
+
+Then `docker compose up -d`. To revoke, change or remove the key and run the same command.
+
+**Where configuration lives.** Values you set by hand belong in the environment; state the
+app generates itself (`.auth/secret.key`, `.auth/users.json`, `.shares/shares.json`) stays
+under `NOTES_ROOT`.
+
+**Claude.** The `notizen-api` skill (`.claude/skills/notizen-api/`) tells a Claude Code
+session to read the spec first and how to work with notes and todos. Set `NOTIZEN_URL` and
+`NOTIZEN_API_KEY` in the session's environment — for a cloud session started from the phone,
+add your domain under *Allowed domains* and the key as an environment variable or network
+secret. To use the skill outside this repo, symlink it into `~/.claude/skills/`.
 
 ### Error Responses
 
