@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { SYNC_ENTITY } from './constants';
 import { TodoQuadrantInputSchema } from './quadrantAlias';
 import { NOTE_SEARCH_DEFAULT_LIMIT, NOTE_SEARCH_MAX_LIMIT } from './noteSearchConstants';
+import { COMPLETED_DESCRIPTION, QUADRANT_DESCRIPTION } from './entitySchemas';
 
 // Request inputs of the API-key routes. route() (lib/apiRoute.ts) validates with
 // them and the OpenAPI spec renders them, so the docs cannot drift from what a
@@ -21,8 +22,6 @@ export const UpdateNoteSchema = z.object({
   pinned: z.boolean().optional(),
 });
 
-const QUADRANT_DESCRIPTION = 'Column: "inbox" = "Eingang", "do" = "Erledigen" (at most 3 open)';
-
 export const CreateTodoSchema = z.object({
   title: z.string().min(1),
   quadrant: TodoQuadrantInputSchema.describe(QUADRANT_DESCRIPTION),
@@ -41,7 +40,7 @@ export const UpdateTodoSchema = z.object({
   linkedNoteIds: z.array(z.string()).nullable().optional(),
   quadrant: TodoQuadrantInputSchema.optional().describe(QUADRANT_DESCRIPTION),
   order: z.number().optional(),
-  completed: z.boolean().optional().describe('true = done (ticked off); unrelated to the "do" column'),
+  completed: z.boolean().optional().describe(COMPLETED_DESCRIPTION),
 });
 
 // GET /api/notes/search. An over-large `limit` is clamped by searchNotes

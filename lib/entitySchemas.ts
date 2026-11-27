@@ -32,17 +32,22 @@ export const ApiNoteSchema = ApiNoteSummarySchema.extend({
   attachments: z.array(ApiAttachmentSchema),
 });
 
+// The UI names of the quadrant values — in requests AND responses, so a client
+// reading a list knows which column "do" is.
+export const QUADRANT_DESCRIPTION = 'Column: "inbox" = "Eingang", "do" = "Erledigen" (at most 3 open)';
+export const COMPLETED_DESCRIPTION = 'true = done (ticked off); unrelated to the "do" column';
+
 export const ApiTodoSchema = z.strictObject({
   id: z.string(),
   title: z.string(),
   description: z.string().optional(),
   dueDate: z.string().optional(),
   linkedNoteIds: z.array(z.string()).optional(),
-  quadrant: z.enum(QUADRANT_KEYS),
+  quadrant: z.enum(QUADRANT_KEYS).describe(QUADRANT_DESCRIPTION),
+  completed: z.boolean().describe(COMPLETED_DESCRIPTION),
   // Manual rank inside "Eingang", fractional so one drag is one write. A row without
   // one ranks by createdAt (lib/todoOrder.ts).
   order: z.number().optional(),
-  completed: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

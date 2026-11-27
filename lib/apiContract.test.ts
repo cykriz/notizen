@@ -102,6 +102,30 @@ async function routeFiles(): Promise<string[]> {
 
 const ok = route({ access: 'key', summary: 's', responses: { 200: z.null() } }, ({ reply }) => reply(200, null));
 
+// The notizen-api skill names no endpoint and defers every API fact to the spec.
+// These are the facts a client cannot work correctly without; each must stay in it.
+const SKILL_RELIES_ON = [
+  { where: 'info.description', text: 'Notes outside the scope answer 404' },
+  { where: 'PUT /api/notes/{id}', text: 're-apply the change to it and retry once' },
+  { where: 'PUT /api/notes/{id}', text: 'deletes that file permanently' },
+  { where: 'PUT /api/todos/{id}', text: 're-apply the change to it and retry once' },
+  { where: 'POST /api/todos', text: '"inbox" = "Eingang", "do" = "Erledigen"' },
+  { where: 'GET /api/todos', text: '"inbox" = "Eingang", "do" = "Erledigen"' },
+  { where: 'GET /api/todos', text: 'true = done' },
+  { where: 'PUT /api/todos/{id}', text: 'true = done' },
+  { where: 'POST /api/notes/{id}/attachments', text: 'field "file"' },
+  { where: 'GET /api/notes/search', text: 'short hits' },
+];
+
+function missingGuidance(spec: Record<string, unknown>): string[] {
+  const { info, paths } = spec as { info: unknown; paths: Record<string, Record<string, unknown> | undefined> };
+  return SKILL_RELIES_ON.filter(({ where, text }) => {
+    const [method, path] = where.split(' ');
+    const source = where === 'info.description' ? info : paths[path]?.[method.toLowerCase()];
+    return !JSON.stringify(source ?? null).includes(JSON.stringify(text).slice(1, -1));
+  }).map(({ where, text }) => `${where} no longer says "${text}"`);
+}
+
 describe('API contract', () => {
   test('every route file exports only methods with a route() contract', async () => {
     const files = await routeFiles();
@@ -122,6 +146,12 @@ describe('API contract', () => {
     const { paths } = buildOpenApiSpec('x') as { paths: Record<string, Record<string, unknown>> };
     const documented = Object.entries(paths).flatMap(([p, ops]) => Object.keys(ops).map((m) => `${m.toUpperCase()} ${p}`));
     expect(documented.sort()).toEqual([...KEY_OPERATIONS].sort());
+  });
+
+  test('the spec carries every fact the notizen-api skill defers to it', () => {
+    expect(missingGuidance(buildOpenApiSpec('x'))).toEqual([]);
+    // The skill tells the user what is missing when the spec reports no scope.
+    expect((buildOpenApiSpec('') as { info: { description: string } }).info.description).toContain('No tag scope is configured');
   });
 
   test('the quadrant alias renders as an enum in the spec', () => {
@@ -159,6 +189,15 @@ describe('API contract', () => {
       expect(listIssues({ '/api/notes': { GET: pub } }, ['GET /api/notes'], [])).toEqual([
         "GET /api/notes is listed but not 'key'",
         "GET /api/notes is 'public' but not listed",
+      ]);
+    });
+
+    test('a spec that drops a fact the skill relies on', () => {
+      const spec = buildOpenApiSpec('x') as { paths: Record<string, Record<string, { description?: string }>> };
+      delete spec.paths['/api/notes/{id}'].put.description;
+      expect(missingGuidance(spec)).toEqual([
+        'PUT /api/notes/{id} no longer says "re-apply the change to it and retry once"',
+        'PUT /api/notes/{id} no longer says "deletes that file permanently"',
       ]);
     });
 
