@@ -332,11 +332,13 @@ Heads-up if you clone this repo and open it in [Claude Code](https://claude.com/
 `PreToolUse` hook on `ExitPlanMode` that executes `scripts/plan-review-gate.ts` — the
 mechanism behind the plan-review workflow described in `CLAUDE.md`.
 
-What the script does: it denies `ExitPlanMode` until a plan-review subagent has run, and
-returns `scripts/plan-review-protocol.md` as the reason. It reads the transcript path the
-harness passes in, `statSync`s the plan file, and writes nothing unless
-`PLAN_REVIEW_GATE_DEBUG` is set. It is fail-open and never returns `allow`, so the approval
-dialog always reaches you. Read it — it is under 200 lines.
+What the script does: it denies `ExitPlanMode` until a blind alternatives search
+(`plan-alternatives` subagent, which may use Bash, write into its scratchpad and fetch web pages)
+and then the `plan-reviewer` subagent have run, and returns `scripts/plan-review-protocol.md` as the
+reason. It reads the transcript path the harness passes in, `statSync`s and reads the plan file,
+and writes nothing unless `PLAN_REVIEW_GATE_DEBUG` is set. It is fail-open and never returns
+`allow`, so the approval dialog always reaches you. Read it — `scripts/plan-review-gate.ts` plus
+the `plan-review-{transcript,round,plan,deny}.ts` modules it imports, each under 200 lines.
 
 If you would rather not run repo code in your sessions, delete `.claude/settings.json`.
 Everything else under `.claude/` (skills, agents, review criteria) is documentation and

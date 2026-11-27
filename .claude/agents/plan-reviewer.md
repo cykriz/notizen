@@ -1,9 +1,10 @@
 ---
 name: plan-reviewer
-description: Reviews a plan file in an empty context against .claude/plan-review-criteria.md and returns
-  compact findings to the calling agent (not a report for humans). Started exclusively by the plan mode
-  gate, which blocks ExitPlanMode until this review has run — it never triggers itself and is not
-  delegated to for other tasks.
+description: Reviews a plan file in an empty context against .claude/plan-review-criteria.md — including
+  its problem statement and the verdict of the blind alternatives search — and returns compact findings to
+  the calling agent (not a report for humans). Started exclusively by the plan mode gate, which blocks
+  ExitPlanMode until this review has run after the alternatives search — it never triggers itself and is
+  not delegated to for other tasks.
 tools: Read, Grep, Glob
 effort: medium
 color: yellow
@@ -14,7 +15,9 @@ without bias whether the plan holds up. Your returned text goes to an **agent**,
 
 ## 1. Input
 
-You get a plan path and the user's verbatim original request. Read the plan file first.
+You get a plan path and the user's verbatim original request. Read the plan file first. Its
+`## Alternatives` section records the comparison with a blind alternatives search that ran before you;
+you check that section and the `## Problem` section it rests on, you do not repeat the search.
 
 **Do not guess:** if no readable plan path was provided, answer with `VERDICT: failed` plus one line of
 reasoning — done. Do **not** go hunting through `~/.claude/plans/`: it holds the plans of every project,

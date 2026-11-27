@@ -2,7 +2,13 @@
  * Where the current plan mode round begins, and what happened inside it. Built on the line-level readers
  * in `plan-review-transcript.ts`; the decision it feeds lives in `plan-review-gate.ts`.
  */
-import { type TranscriptLine, contentParts, isUserTurn } from './plan-review-transcript';
+import { type RoundRuns, parseSearchPrompt } from './plan-review-plan';
+import {
+  type ContentPart,
+  type TranscriptLine,
+  contentParts,
+  isUserTurn,
+} from './plan-review-transcript';
 
 const REVIEWER_AGENT = 'plan-reviewer';
 const AGENT_TOOL = 'Agent';
@@ -49,18 +55,11 @@ export function findAnchorIndex(lines: TranscriptLine[]): number {
 }
 
 /** The tool name matters: any other tool carrying a `subagent_type` must not pass as a review. */
-function isReviewerStart(line: TranscriptLine): boolean {
-  return contentParts(line).some(
-    (part) =>
-      part.type === 'tool_use' &&
-      part.name === AGENT_TOOL &&
-      part.input?.subagent_type === REVIEWER_AGENT,
-  );
+function agentStarts(line: TranscriptLine): ContentPart[] {
+  return contentParts(line).filter((part) => part.type === 'tool_use' && part.name === AGENT_TOOL);
 }
 
-export interface RoundReviewState {
-  /** A reviewer run since the anchor — proof that this round was reviewed. */
-  reviewedThisRound: boolean;
+export interface RoundReviewState extends RoundRuns {
   /** A reviewer run anywhere in the session. */
   everReviewed: boolean;
   /** Start of the current round; the plan file's mtime is compared against it. */
@@ -68,27 +67,41 @@ export interface RoundReviewState {
 }
 
 /**
- * The three facts the gate needs about reviews, in one pass. `everReviewed` is a boolean rather than a
- * timestamp on purpose: that timestamp would be the reviewer's *start*, and findings get folded in
- * afterwards, so "plan newer than the review" is the normal state after any review that found something.
+ * The facts the gate needs about subagent runs, in one pass. The reviewer is recognised by its
+ * `subagent_type`; the alternatives search by the frame of the prompt the gate rendered, whatever agent
+ * type carried it — so the `general-purpose` fallback counts before the new agent type resolves.
+ *
+ * `everReviewed` is a boolean rather than a timestamp on purpose: that timestamp would be the reviewer's
+ * *start*, and findings get folded in afterwards, so "plan newer than the review" is the normal state
+ * after any review that found something.
  */
 export function roundReviewState(lines: TranscriptLine[]): RoundReviewState {
   const anchorIndex = findAnchorIndex(lines);
   const state: RoundReviewState = {
-    reviewedThisRound: false,
+    lastSearchIndex: -1,
+    lastSearchTier: null,
+    lastReviewIndex: -1,
     everReviewed: false,
     roundStartTs: anchorIndex < 0 ? null : lines[anchorIndex].timestamp ?? null,
   };
 
   for (let i = 0; i < lines.length; i++) {
-    if (!isReviewerStart(lines[i])) {
-      continue;
-    }
+    for (const part of agentStarts(lines[i])) {
+      const isReviewer = part.input?.subagent_type === REVIEWER_AGENT;
+      const searchTier = isReviewer ? null : parseSearchPrompt(part.input?.prompt);
 
-    state.everReviewed = true;
+      state.everReviewed ||= isReviewer;
 
-    if (i > anchorIndex) {
-      state.reviewedThisRound = true;
+      if (i <= anchorIndex) {
+        continue;
+      }
+
+      if (isReviewer) {
+        state.lastReviewIndex = i;
+      } else if (searchTier !== null) {
+        state.lastSearchIndex = i;
+        state.lastSearchTier = searchTier;
+      }
     }
   }
 

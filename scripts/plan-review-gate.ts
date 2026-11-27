@@ -2,9 +2,10 @@
 /**
  * Plan review gate — `PreToolUse` hook for `ExitPlanMode`.
  *
- * Blocks `ExitPlanMode` until the `plan-reviewer` subagent has checked the current plan, handing the
- * main agent the procedure from `plan-review-protocol.md` as the deny reason. Reading the transcript
- * lives in `plan-review-transcript.ts`.
+ * Blocks `ExitPlanMode` until this round has run a blind alternatives search, recorded its verdict in
+ * the plan, and run the `plan-reviewer` subagent after it — handing the main agent the procedure from
+ * `plan-review-protocol.md` as the deny reason. Reading the transcript lives in
+ * `plan-review-transcript.ts`, reading the plan in `plan-review-plan.ts`.
  *
  * Two rules that are not negotiable:
  *
@@ -18,14 +19,20 @@
  * Debug: `PLAN_REVIEW_GATE_DEBUG=/path/dump.jsonl` appends the raw hook payload to that file, so the
  * real field names can be inspected without a throwaway hook.
  */
-import { appendFileSync, statSync } from 'node:fs';
+import { appendFileSync, readFileSync, statSync } from 'node:fs';
 
 import { z } from 'zod';
 
+import { type DenyDecision, denyPayload } from './plan-review-deny';
+import {
+  missingSteps,
+  planTier,
+  problemSection,
+  renderAltPrompt,
+} from './plan-review-plan';
 import { roundReviewState } from './plan-review-round';
 import { type TranscriptLine, findPlanFilePath, parseTranscript } from './plan-review-transcript';
 
-const PLAN_PATH_PLACEHOLDER = '{{PLAN_PATH}}';
 const PROTOCOL_FILE = 'plan-review-protocol.md';
 
 const hookInputSchema = z.object({
@@ -35,7 +42,10 @@ const hookInputSchema = z.object({
 
 export type HookInput = z.infer<typeof hookInputSchema>;
 
-export type Decision = { kind: 'skip' } | { kind: 'deny'; planFilePath: string };
+export type Decision = { kind: 'skip' } | DenyDecision;
+
+/** Reads the plan text; `null` when it cannot be read. Injected so `decide` stays pure. */
+export type PlanReader = (planFilePath: string) => string | null;
 
 /** Whether a plan needs a review. Injected so `decide` stays testable without a filesystem. */
 export type PlanFileCheck = (
@@ -47,8 +57,9 @@ export type PlanFileCheck = (
 /**
  * The gate only fires when **both** proofs are missing — either one on its own lets the call through:
  *
- * - a `plan-reviewer` run **since the anchor** (start of the round) — this guarantees termination: the
- *   main agent patches the plan after the review, which must not trigger a second deny.
+ * - every protocol step **since the anchor** (start of the round): search, reviewer after it, verdict in
+ *   the plan (`missingSteps`). This guarantees termination: patches after the review leave the runs
+ *   untouched; only a patch that raises the required tier costs one more deny, search and review.
  * - the plan **was reviewed at some point and was not written during this round** — this guarantees
  *   correctness across rounds: when plan mode is re-entered, the previous round's plan file is still on
  *   disk, and reviewing that instead of the question actually being asked is worse than not reviewing.
@@ -64,6 +75,7 @@ export function decide(
   input: HookInput,
   lines: TranscriptLine[],
   planFileCheck: PlanFileCheck,
+  readPlan: PlanReader,
 ): Decision {
   // Called from inside a subagent — don't gate.
   if (input.agent_id !== undefined) {
@@ -77,17 +89,29 @@ export function decide(
     return { kind: 'skip' };
   }
 
-  const { reviewedThisRound, everReviewed, roundStartTs } = roundReviewState(lines);
+  const state = roundReviewState(lines);
 
-  if (reviewedThisRound) {
+  if (!planFileCheck(planFilePath, state.everReviewed, state.roundStartTs)) {
     return { kind: 'skip' };
   }
 
-  if (!planFileCheck(planFilePath, everReviewed, roundStartTs)) {
+  const planText = readPlan(planFilePath);
+
+  // Fail open: an unreadable plan is a state the agent cannot clear, so it must not deny forever.
+  if (planText === null) {
     return { kind: 'skip' };
   }
 
-  return { kind: 'deny', planFilePath };
+  const missing = missingSteps(state, planText);
+
+  if (missing.length === 0) {
+    return { kind: 'skip' };
+  }
+
+  const problem = problemSection(planText);
+  const altPrompt = problem === null ? null : renderAltPrompt(problem, planTier(planText));
+
+  return { kind: 'deny', planFilePath, missing, altPrompt };
 }
 
 /**
@@ -121,15 +145,12 @@ export function planNeedsReview(
   return stats.mtimeMs > roundStart;
 }
 
-export function denyPayload(protocol: string, planFilePath: string): string {
-  return JSON.stringify({
-    hookSpecificOutput: {
-      hookEventName: 'PreToolUse',
-      permissionDecision: 'deny',
-      permissionDecisionReason: protocol.replaceAll(PLAN_PATH_PLACEHOLDER, planFilePath),
-    },
-    suppressOutput: true,
-  });
+function readPlanText(planFilePath: string): string | null {
+  try {
+    return readFileSync(planFilePath, 'utf8');
+  } catch {
+    return null;
+  }
 }
 
 async function main(): Promise<void> {
@@ -150,7 +171,7 @@ async function main(): Promise<void> {
   }
 
   const lines = parseTranscript(await Bun.file(transcriptPath).text());
-  const decision = decide(input, lines, planNeedsReview);
+  const decision = decide(input, lines, planNeedsReview, readPlanText);
 
   // A silent pass and a broken gate look identical from the outside — so log which one it was.
   if (debug !== null) {
@@ -163,7 +184,7 @@ async function main(): Promise<void> {
 
   const protocol = await Bun.file(`${import.meta.dir}/${PROTOCOL_FILE}`).text();
 
-  process.stdout.write(`${denyPayload(protocol, decision.planFilePath)}\n`);
+  process.stdout.write(`${denyPayload(protocol, decision)}\n`);
 }
 
 if (import.meta.main) {

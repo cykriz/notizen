@@ -19,7 +19,10 @@ const contentPartSchema = z.object({
   id: z.string().optional().catch(undefined),
   tool_use_id: z.string().optional().catch(undefined),
   input: z
-    .object({ subagent_type: z.string().optional().catch(undefined) })
+    .object({
+      subagent_type: z.string().optional().catch(undefined),
+      prompt: z.string().optional().catch(undefined),
+    })
     .optional()
     .catch(undefined),
 });

@@ -1,6 +1,7 @@
 ---
-description: Reviews a plan (generic quality + Next.js/project invariants) and prints the result as ONE
-  copyable markdown code block. Optional path argument; without one, the current/pasted plan in the chat
+description: Reviews a plan (generic quality incl. problem statement and alternatives verdict +
+  Next.js/project invariants) and prints the result as ONE copyable markdown code block. Does not run the
+  blind alternatives search — having read the plan, it could not be blind. Optional path argument; without one, the current/pasted plan in the chat
   is reviewed.
 argument-hint: [plan_path]
 allowed-tools: Read, Glob, Grep

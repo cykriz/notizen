@@ -4,8 +4,22 @@ import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { decide, denyPayload, planNeedsReview } from './plan-review-gate';
-import { findAnchorIndex, roundReviewState } from './plan-review-round';
+import { denyPayload } from './plan-review-deny';
+import { decide, planNeedsReview } from './plan-review-gate';
+import {
+  FALLBACK_PREFIX,
+  MISSING_STEP,
+  type RoundRuns,
+  SEARCH_TIER,
+  type SearchTier,
+  extractSection,
+  hasVerdict,
+  missingSteps,
+  parseSearchPrompt,
+  planTier,
+  renderAltPrompt,
+} from './plan-review-plan';
+import { type RoundReviewState, findAnchorIndex, roundReviewState } from './plan-review-round';
 import {
   type TranscriptLine,
   findPlanFilePath,
@@ -18,6 +32,22 @@ const PLAN = '/Users/x/.claude/plans/my-plan.md';
 /** Stubs for `decide`: "the plan needs a review" / "it doesn't". */
 const NEEDS_REVIEW = () => true;
 const NEEDS_NONE = () => false;
+
+const PROBLEM = 'Notes can drift from their index.\n\n- G1: the index cannot silently diverge from the notes.';
+const BIG_FILES = '## Files\n- `lib/a.ts` (new)\n- `lib/b.ts`';
+const VERDICT = '## Alternatives\nBest found: none beyond the direct approach.\nVerdict: keep — prototype typechecks';
+
+function planText(...sections: string[]): string {
+  return ['# Plan', `## Problem\n${PROBLEM}`, ...sections].join('\n\n');
+}
+
+/** A plan with every section the gate reads, demanding a `full` search. */
+const COMPLETE_PLAN = planText(BIG_FILES, VERDICT);
+const readComplete = () => COMPLETE_PLAN;
+
+function reviewedThisRound(state: RoundReviewState): boolean {
+  return state.lastReviewIndex >= 0;
+}
 
 /**
  * Plan mode reminder as the transcript stores it. `planExists` is `false` here even though the plan
@@ -41,6 +71,18 @@ function agentCall(subagentType: string, timestamp?: string): string {
     timestamp,
     message: {
       content: [{ type: 'tool_use', name: 'Agent', input: { subagent_type: subagentType } }],
+    },
+  });
+}
+
+/** The alternatives search as the protocol starts it: the gate-rendered prompt, any agent type. */
+function searchCall(tier: SearchTier = SEARCH_TIER.FULL, subagentType = 'plan-alternatives', prefix = ''): string {
+  const prompt = `${prefix}${renderAltPrompt(PROBLEM, tier)}`;
+
+  return JSON.stringify({
+    type: 'assistant',
+    message: {
+      content: [{ type: 'tool_use', name: 'Agent', input: { subagent_type: subagentType, prompt } }],
     },
   });
 }
@@ -173,12 +215,18 @@ describe('isUserTurn', () => {
 
 describe('harness-written lines', () => {
   test('a background reviewer stays in its round despite reminder and task notification', () => {
-    const body = [userTurn(), agentCall('plan-reviewer'), metaReminder(), taskNotification()];
+    const body = [
+      userTurn(),
+      searchCall(),
+      agentCall('plan-reviewer'),
+      metaReminder(),
+      taskNotification(),
+    ];
     const lines = transcript(...body);
 
     expect(findAnchorIndex(lines)).toBe(0);
-    expect(roundReviewState(lines).reviewedThisRound).toBe(true);
-    expect(decide({}, transcript(planMode(), ...body), NEEDS_REVIEW).kind).toBe('skip');
+    expect(reviewedThisRound(roundReviewState(lines))).toBe(true);
+    expect(decide({}, transcript(planMode(), ...body), NEEDS_REVIEW, readComplete).kind).toBe('skip');
   });
 
   test('a replayed ExitPlanMode result in a request blob does not move the anchor', () => {
@@ -197,7 +245,8 @@ describe('harness-written lines', () => {
     );
 
     expect(findAnchorIndex(lines)).toBe(2);
-    expect(roundReviewState(lines)).toMatchObject({ reviewedThisRound: true, roundStartTs: ts });
+    expect(reviewedThisRound(roundReviewState(lines))).toBe(true);
+    expect(roundReviewState(lines).roundStartTs).toBe(ts);
   });
 
   test('a reviewer start replayed in a request blob does not count', () => {
@@ -237,7 +286,7 @@ describe('findAnchorIndex', () => {
     const lines = transcript(userTurn(), agentCall('plan-reviewer'), exitPlanModeCall('toolu_exit'));
 
     expect(findAnchorIndex(lines)).toBe(0);
-    expect(roundReviewState(lines).reviewedThisRound).toBe(true);
+    expect(reviewedThisRound(roundReviewState(lines))).toBe(true);
   });
 
   test('returns -1 for a transcript without an anchor', () => {
@@ -249,19 +298,22 @@ describe('roundReviewState', () => {
   test('a reviewer start after the anchor counts for this round', () => {
     const state = roundReviewState(transcript(userTurn(), agentCall('plan-reviewer')));
 
-    expect(state).toMatchObject({ reviewedThisRound: true, everReviewed: true });
+    expect(reviewedThisRound(state)).toBe(true);
+    expect(state.everReviewed).toBe(true);
   });
 
   test('a reviewer start before the anchor counts only as everReviewed', () => {
     const state = roundReviewState(transcript(agentCall('plan-reviewer'), userTurn()));
 
-    expect(state).toMatchObject({ reviewedThisRound: false, everReviewed: true });
+    expect(reviewedThisRound(state)).toBe(false);
+    expect(state.everReviewed).toBe(true);
   });
 
   test('does not mistake other subagents for the reviewer', () => {
     const state = roundReviewState(transcript(userTurn(), agentCall('Explore'), agentCall('Plan')));
 
-    expect(state).toMatchObject({ reviewedThisRound: false, everReviewed: false });
+    expect(reviewedThisRound(state)).toBe(false);
+    expect(state.everReviewed).toBe(false);
   });
 
   test('a tool_use with the reviewer subagent_type but another tool name does not count', () => {
@@ -365,77 +417,145 @@ describe('planNeedsReview', () => {
 });
 
 describe('decide', () => {
-  test('new plan, never reviewed → deny', () => {
-    const decision = decide({}, transcript(planMode(), userTurn()), NEEDS_REVIEW);
+  /** Search, then reviewer — every protocol step of one round. */
+  const FULL_ROUND = [searchCall(), agentCall('plan-reviewer')];
 
-    expect(decision).toEqual({ kind: 'deny', planFilePath: PLAN });
+  test('new plan, never reviewed → deny with every step missing', () => {
+    const decision = decide({}, transcript(planMode(), userTurn()), NEEDS_REVIEW, () => planText(BIG_FILES));
+
+    expect(decision).toEqual({
+      kind: 'deny',
+      planFilePath: PLAN,
+      missing: [MISSING_STEP.ALTERNATIVES_SEARCH, MISSING_STEP.PLAN_REVIEW, MISSING_STEP.VERDICT],
+      altPrompt: renderAltPrompt(PROBLEM, SEARCH_TIER.FULL),
+    });
   });
 
   test('does not rely on planExists from the attachment', () => {
-    expect(decide({}, transcript(planMode(), userTurn()), NEEDS_REVIEW).kind).toBe('deny');
+    expect(decide({}, transcript(planMode(), userTurn()), NEEDS_REVIEW, readComplete).kind).toBe('deny');
   });
 
-  test('review ran this round, plan patched afterwards → skip (terminates)', () => {
-    const lines = transcript(planMode(), userTurn(), agentCall('plan-reviewer'));
+  test('every step ran this round, plan patched afterwards → skip (terminates)', () => {
+    const lines = transcript(planMode(), userTurn(), ...FULL_ROUND);
 
     // The plan was touched after the review — still no second deny.
-    expect(decide({}, lines, NEEDS_REVIEW).kind).toBe('skip');
+    expect(decide({}, lines, NEEDS_REVIEW, readComplete).kind).toBe('skip');
+  });
+
+  test('review without a search → deny', () => {
+    const lines = transcript(planMode(), userTurn(), agentCall('plan-reviewer'));
+    const decision = decide({}, lines, NEEDS_REVIEW, readComplete);
+
+    expect(decision).toMatchObject({ kind: 'deny', missing: [MISSING_STEP.ALTERNATIVES_SEARCH] });
+  });
+
+  test('review before the search → deny, the review is stale', () => {
+    const lines = transcript(planMode(), userTurn(), agentCall('plan-reviewer'), searchCall());
+
+    expect(decide({}, lines, NEEDS_REVIEW, readComplete)).toMatchObject({
+      kind: 'deny',
+      missing: [MISSING_STEP.PLAN_REVIEW],
+    });
+  });
+
+  test('a short search when the plan demands full → deny', () => {
+    const lines = transcript(planMode(), userTurn(), searchCall(SEARCH_TIER.SHORT), agentCall('plan-reviewer'));
+
+    expect(decide({}, lines, NEEDS_REVIEW, readComplete)).toMatchObject({
+      kind: 'deny',
+      missing: [MISSING_STEP.ALTERNATIVES_SEARCH],
+    });
+  });
+
+  test('no verdict recorded in the plan → deny', () => {
+    const lines = transcript(planMode(), userTurn(), ...FULL_ROUND);
+
+    expect(decide({}, lines, NEEDS_REVIEW, () => planText(BIG_FILES))).toMatchObject({
+      kind: 'deny',
+      missing: [MISSING_STEP.VERDICT],
+    });
+  });
+
+  test('no problem section → deny with only that step and no rendered prompt', () => {
+    const lines = transcript(planMode(), userTurn(), ...FULL_ROUND);
+
+    expect(decide({}, lines, NEEDS_REVIEW, () => `# Plan\n\n${BIG_FILES}\n\n${VERDICT}`)).toEqual({
+      kind: 'deny',
+      planFilePath: PLAN,
+      missing: [MISSING_STEP.PROBLEM_SECTION],
+      altPrompt: null,
+    });
+  });
+
+  test('an unreadable plan fails open instead of denying forever', () => {
+    expect(decide({}, transcript(planMode(), userTurn()), NEEDS_REVIEW, () => null).kind).toBe('skip');
+  });
+
+  test('the general-purpose fallback carrying the rendered prompt counts as a search', () => {
+    const fallback = searchCall(SEARCH_TIER.FULL, 'general-purpose', `${FALLBACK_PREFIX}\n\n`);
+    const lines = transcript(planMode(), userTurn(), fallback, agentCall('plan-reviewer'));
+
+    expect(decide({}, lines, NEEDS_REVIEW, readComplete).kind).toBe('skip');
+  });
+
+  test('a search prompt with added text does not count', () => {
+    const hinted = searchCall(SEARCH_TIER.FULL, 'plan-alternatives', 'Hint: try a route wrapper.\n');
+    const lines = transcript(planMode(), userTurn(), hinted, agentCall('plan-reviewer'));
+
+    expect(decide({}, lines, NEEDS_REVIEW, readComplete).kind).toBe('deny');
   });
 
   test('re-entry, previous round plan reviewed there and untouched → skip', () => {
-    const lines = transcript(planMode(), agentCall('plan-reviewer'), userTurn());
+    const lines = transcript(planMode(), ...FULL_ROUND, userTurn());
 
-    expect(decide({}, lines, NEEDS_NONE).kind).toBe('skip');
-  });
-
-  test('re-entry, previous round plan never reviewed → deny', () => {
-    const lines = transcript(planMode(), userTurn());
-
-    expect(decide({}, lines, NEEDS_REVIEW).kind).toBe('deny');
+    expect(decide({}, lines, NEEDS_NONE, readComplete).kind).toBe('skip');
   });
 
   test('re-entry, plan written during this round → deny', () => {
-    const lines = transcript(planMode(), agentCall('plan-reviewer'), userTurn());
+    const lines = transcript(planMode(), ...FULL_ROUND, userTurn());
 
-    expect(decide({}, lines, NEEDS_REVIEW).kind).toBe('deny');
+    expect(decide({}, lines, NEEDS_REVIEW, readComplete).kind).toBe('deny');
   });
 
   test('no plan written (research) → skip', () => {
-    expect(decide({}, transcript(planMode(), userTurn()), NEEDS_NONE).kind).toBe('skip');
+    expect(decide({}, transcript(planMode(), userTurn()), NEEDS_NONE, readComplete).kind).toBe('skip');
   });
 
   test('skip when called from inside a subagent', () => {
     const lines = transcript(planMode(), userTurn());
 
-    expect(decide({ agent_id: 'sub_1' }, lines, NEEDS_REVIEW).kind).toBe('skip');
+    expect(decide({ agent_id: 'sub_1' }, lines, NEEDS_REVIEW, readComplete).kind).toBe('skip');
   });
 
   test('skip without a plan_mode entry', () => {
-    expect(decide({}, transcript(userTurn()), NEEDS_REVIEW).kind).toBe('skip');
+    expect(decide({}, transcript(userTurn()), NEEDS_REVIEW, readComplete).kind).toBe('skip');
   });
 
-  test('a rejection followed by a plan change is reviewed again', () => {
+  test('a rejection followed by a plan change runs the whole procedure again', () => {
     const lines = transcript(
       planMode(),
       userTurn(),
-      agentCall('plan-reviewer'),
+      ...FULL_ROUND,
       exitPlanModeCall('toolu_exit'),
       toolResult('toolu_exit', 'rejected'),
     );
 
-    expect(decide({}, lines, NEEDS_REVIEW)).toEqual({ kind: 'deny', planFilePath: PLAN });
+    expect(decide({}, lines, NEEDS_REVIEW, readComplete)).toMatchObject({
+      kind: 'deny',
+      missing: [MISSING_STEP.ALTERNATIVES_SEARCH, MISSING_STEP.PLAN_REVIEW],
+    });
   });
 
-  test('a rejection without a plan change needs no new review', () => {
+  test('a rejection without a plan change needs no new run', () => {
     const lines = transcript(
       planMode(),
       userTurn(),
-      agentCall('plan-reviewer'),
+      ...FULL_ROUND,
       exitPlanModeCall('toolu_exit'),
       toolResult('toolu_exit', 'rejected'),
     );
 
-    expect(decide({}, lines, NEEDS_NONE).kind).toBe('skip');
+    expect(decide({}, lines, NEEDS_NONE, readComplete).kind).toBe('skip');
   });
 });
 
@@ -459,6 +579,7 @@ describe('decide with the real planNeedsReview', () => {
   function reEntry(): TranscriptLine[] {
     return transcript(
       planMode(plan),
+      searchCall(),
       agentCall('plan-reviewer', '2026-08-01T10:00:00.000Z'),
       JSON.stringify({
         type: 'user',
@@ -471,31 +592,151 @@ describe('decide with the real planNeedsReview', () => {
   test('re-entry with the previous round plan patched after its review → skip', () => {
     setMtime('2026-08-01T10:03:00.000Z');
 
-    expect(decide({}, reEntry(), planNeedsReview).kind).toBe('skip');
+    expect(decide({}, reEntry(), planNeedsReview, readComplete).kind).toBe('skip');
   });
 
   test('re-entry with a plan written in this round → deny', () => {
     setMtime('2026-08-03T14:40:00.000Z');
 
-    expect(decide({}, reEntry(), planNeedsReview)).toEqual({ kind: 'deny', planFilePath: plan });
+    expect(decide({}, reEntry(), planNeedsReview, readComplete)).toMatchObject({ kind: 'deny', planFilePath: plan });
   });
 });
 
 describe('denyPayload', () => {
-  test('substitutes the plan path at every occurrence', () => {
-    const payload = denyPayload('first {{PLAN_PATH}}, then {{PLAN_PATH}}', PLAN);
+  const DENY = {
+    kind: 'deny',
+    planFilePath: PLAN,
+    missing: [MISSING_STEP.ALTERNATIVES_SEARCH, MISSING_STEP.VERDICT],
+    altPrompt: 'RENDERED',
+  } as const;
+
+  test('substitutes every placeholder at every occurrence', () => {
+    const payload = denyPayload(
+      'first {{PLAN_PATH}}, then {{PLAN_PATH}}; {{STATUS}}; {{ALT_FALLBACK_PREFIX}}; {{ALT_PROMPT}}',
+      { ...DENY, missing: [...DENY.missing] },
+    );
 
     expect(payload).toContain(PLAN);
-    expect(payload).not.toContain('{{PLAN_PATH}}');
+    expect(payload).toContain('alternatives-search, alternatives-verdict');
+    expect(payload).toContain('RENDERED');
+    expect(payload).not.toContain('{{');
+  });
+
+  test('without a problem section the prompt slot says so instead of staying empty', () => {
+    const payload = denyPayload('{{ALT_PROMPT}}', { ...DENY, missing: [], altPrompt: null });
+
+    expect(payload).toContain('not rendered');
   });
 
   test('never allows and suppresses the hook output', () => {
-    const parsed: unknown = JSON.parse(denyPayload('text', PLAN));
+    const decision = { ...DENY, missing: [...DENY.missing] };
+    const parsed: unknown = JSON.parse(denyPayload('text', decision));
 
     expect(parsed).toMatchObject({
       hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny' },
       suppressOutput: true,
     });
-    expect(denyPayload('text', PLAN)).not.toContain('"allow"');
+    expect(denyPayload('text', decision)).not.toContain('"allow"');
+  });
+});
+
+describe('extractSection', () => {
+  test('returns the body up to the next level-2 heading, keeping subheadings', () => {
+    const text = '# T\n## Problem\nA\n### Sub\nB\n## Files\nC';
+
+    expect(extractSection(text, '## Problem')).toBe('A\n### Sub\nB');
+  });
+
+  test('ignores headings inside code fences', () => {
+    const text = '## Problem\nA\n```\n## Files\n```\nB\n## Files\nC';
+
+    expect(extractSection(text, '## Problem')).toBe('A\n```\n## Files\n```\nB');
+  });
+
+  test('a missing or empty section is null', () => {
+    expect(extractSection('## Files\nC', '## Problem')).toBeNull();
+    expect(extractSection('## Problem\n\n## Files\nC', '## Problem')).toBeNull();
+  });
+});
+
+describe('planTier', () => {
+  const pad = (n: number) => Array.from({ length: n }, (_, i) => `line ${String(i)}`).join('\n');
+  const plan = (files: string, filler = 0) => planText(`## Files\n${files}`, pad(filler));
+
+  test('docs only → short, even across several files', () => {
+    expect(planTier(plan('- `README.md`\n- `docs/setup.md`'))).toBe(SEARCH_TIER.SHORT);
+  });
+
+  test('prompt files under .claude/ or scripts/ are behaviour, not docs', () => {
+    expect(planTier(plan('- `README.md`\n- `.claude/agents/x.md`'))).toBe(SEARCH_TIER.FULL);
+    expect(planTier(plan('- `README.md`\n- `scripts/protocol.md`'))).toBe(SEARCH_TIER.FULL);
+  });
+
+  test('renames only → short', () => {
+    expect(planTier(plan('- `lib/a.ts` (rename)\n- `lib/b.ts` (rename)'))).toBe(SEARCH_TIER.SHORT);
+  });
+
+  test('one existing file in a plan of at most 40 lines → short, beyond that → full', () => {
+    expect(planTier(plan('- `lib/a.ts`', 30))).toBe(SEARCH_TIER.SHORT);
+    expect(planTier(plan('- `lib/a.ts`', 40))).toBe(SEARCH_TIER.FULL);
+  });
+
+  test('writing the verdict does not raise the tier', () => {
+    const withVerdict = `${plan('- `lib/a.ts`', 30)}\n\n${VERDICT}\n${pad(10)}`;
+
+    expect(planTier(withVerdict)).toBe(SEARCH_TIER.SHORT);
+  });
+
+  test('an absolute path into .claude/ is not a doc', () => {
+    expect(planTier(plan('- `README.md`\n- `/Users/x/repo/.claude/agents/x.md`'))).toBe(SEARCH_TIER.FULL);
+  });
+
+  test('a new file, a plan over 60 lines or no file list → full', () => {
+    expect(planTier(plan('- `README.md` (new)'))).toBe(SEARCH_TIER.FULL);
+    expect(planTier(plan('- `README.md`', 60))).toBe(SEARCH_TIER.FULL);
+    expect(planTier(planText())).toBe(SEARCH_TIER.FULL);
+  });
+});
+
+describe('hasVerdict', () => {
+  test('needs a known verdict inside the alternatives section', () => {
+    expect(hasVerdict(planText(VERDICT))).toBe(true);
+    expect(hasVerdict(planText('## Alternatives\nVerdict: maybe'))).toBe(false);
+    expect(hasVerdict(planText('## Notes\nVerdict: keep'))).toBe(false);
+  });
+});
+
+describe('parseSearchPrompt', () => {
+  test('round-trips the rendered prompt and its tier', () => {
+    expect(parseSearchPrompt(renderAltPrompt(PROBLEM, SEARCH_TIER.SHORT))).toBe(SEARCH_TIER.SHORT);
+    expect(parseSearchPrompt(renderAltPrompt(PROBLEM, SEARCH_TIER.FULL))).toBe(SEARCH_TIER.FULL);
+  });
+
+  test('rejects text before or after the frame, except the fallback prefix', () => {
+    const rendered = renderAltPrompt(PROBLEM, SEARCH_TIER.FULL);
+
+    expect(parseSearchPrompt(`${FALLBACK_PREFIX}\n${rendered}`)).toBe(SEARCH_TIER.FULL);
+    expect(parseSearchPrompt(`Use a wrapper.\n${rendered}`)).toBeNull();
+    expect(parseSearchPrompt(`${rendered}\nUse a wrapper.`)).toBeNull();
+    expect(parseSearchPrompt(undefined)).toBeNull();
+  });
+});
+
+describe('missingSteps', () => {
+  const runs = (overrides: Partial<RoundRuns>): RoundRuns => ({
+    lastSearchIndex: 1,
+    lastSearchTier: SEARCH_TIER.FULL,
+    lastReviewIndex: 2,
+    ...overrides,
+  });
+
+  test('nothing missing once search, later review and verdict are in place', () => {
+    expect(missingSteps(runs({}), COMPLETE_PLAN)).toEqual([]);
+  });
+
+  test('a raised tier after a short search asks for one more search', () => {
+    expect(missingSteps(runs({ lastSearchTier: SEARCH_TIER.SHORT }), COMPLETE_PLAN)).toEqual([
+      MISSING_STEP.ALTERNATIVES_SEARCH,
+    ]);
   });
 });

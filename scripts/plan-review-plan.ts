@@ -1,0 +1,190 @@
+/**
+ * Plan-text reads and the gate's step rules, all pure: the fixed sections, the mechanical search tier,
+ * the comparison verdict, the search prompt frame the gate renders and later recognises, and which
+ * protocol steps a round still misses. What the sections must contain lives in
+ * `.claude/plan-alternatives-criteria.md`; this module only parses.
+ */
+const PROBLEM_HEADING = '## Problem';
+const FILES_HEADING = '## Files';
+const ALTERNATIVES_HEADING = '## Alternatives';
+
+export const SEARCH_TIER = { SHORT: 'short', FULL: 'full' } as const;
+export type SearchTier = (typeof SEARCH_TIER)[keyof typeof SEARCH_TIER];
+
+export const MISSING_STEP = {
+  PROBLEM_SECTION: 'problem-section',
+  ALTERNATIVES_SEARCH: 'alternatives-search',
+  PLAN_REVIEW: 'plan-review',
+  VERDICT: 'alternatives-verdict',
+} as const;
+export type MissingStep = (typeof MISSING_STEP)[keyof typeof MISSING_STEP];
+
+const SHORT_PLAN_MAX_LINES = 60;
+const SINGLE_FILE_MAX_LINES = 40;
+const NEW_MARKER = '(new)';
+const RENAME_MARKER = '(rename)';
+/** Prompt files are behaviour, not docs — matched as a path segment, so absolute paths can't slip by. */
+const BEHAVIOUR_DIR = /(^|\/)(\.claude|scripts)\//;
+const VERDICT_LINE = /^(?:- )?Verdict: (?:keep|adopted|user)\b/m;
+
+const PROMPT_PREAMBLE = 'PLAN-ALTERNATIVES SEARCH: the plan\'s solution is withheld on purpose.';
+const PROMPT_PROBLEM_START = '--- PROBLEM ---';
+const PROMPT_END = '--- END PROBLEM ---';
+const TIER_LINE = /^Tier: (short|full)$/;
+
+/** The only text allowed before the preamble: the fallback when the agent type does not resolve yet. */
+export const FALLBACK_PREFIX =
+  'Read `.claude/agents/plan-alternatives.md`; the body from the frontmatter onwards is YOUR instruction set.';
+
+/** Body of a `## …` section without its heading, or `null`. Headings inside code fences don't count. */
+export function extractSection(text: string, heading: string): string | null {
+  const body: string[] = [];
+  let inside = false;
+  let inFence = false;
+
+  for (const line of text.split('\n')) {
+    if (/^(```|~~~)/.test(line.trim())) {
+      inFence = !inFence;
+    }
+
+    const isHeading = !inFence && /^#{1,2} /.test(line);
+
+    if (isHeading && inside) {
+      break;
+    }
+
+    if (isHeading && line.trim() === heading) {
+      inside = true;
+    } else if (inside) {
+      body.push(line);
+    }
+  }
+
+  const section = body.join('\n').trim();
+
+  return inside && section.length > 0 ? section : null;
+}
+
+interface FileEntry {
+  path: string;
+  isNew: boolean;
+  isRename: boolean;
+}
+
+function fileEntries(section: string): FileEntry[] {
+  const entries: FileEntry[] = [];
+
+  for (const line of section.split('\n')) {
+    const match = /^\s*- `([^`]+)`(.*)$/.exec(line);
+
+    if (match !== null) {
+      entries.push({
+        path: match[1],
+        isNew: match[2].includes(NEW_MARKER),
+        isRename: match[2].includes(RENAME_MARKER),
+      });
+    }
+  }
+
+  return entries;
+}
+
+function nonEmptyLines(text: string): number {
+  return text.split('\n').filter((line) => line.trim().length > 0).length;
+}
+
+function isDocPath(path: string): boolean {
+  return path.endsWith('.md') && !BEHAVIOUR_DIR.test(path);
+}
+
+/**
+ * The tier the plan demands — the single source of this rule; the criteria file and `CLAUDE.md` point
+ * here. `short` needs a declared file list without new files, a plan within `SHORT_PLAN_MAX_LINES`, and
+ * either docs only, renames only, or one file in a plan within `SINGLE_FILE_MAX_LINES`. Everything else is
+ * `full`. Lines are counted without `## Alternatives`: writing the verdict must not raise the tier.
+ */
+export function planTier(text: string): SearchTier {
+  const section = extractSection(text, FILES_HEADING);
+  const entries = section === null ? [] : fileEntries(section);
+  const alternatives = extractSection(text, ALTERNATIVES_HEADING);
+  // The `+ 1` is the section's heading line.
+  const lines = nonEmptyLines(text) - (alternatives === null ? 0 : nonEmptyLines(alternatives) + 1);
+
+  if (entries.length === 0 || entries.some((entry) => entry.isNew) || lines > SHORT_PLAN_MAX_LINES) {
+    return SEARCH_TIER.FULL;
+  }
+
+  const docsOnly = entries.every((entry) => isDocPath(entry.path));
+  const renamesOnly = entries.every((entry) => entry.isRename);
+  const singleSmall = entries.length === 1 && lines <= SINGLE_FILE_MAX_LINES;
+
+  return docsOnly || renamesOnly || singleSmall ? SEARCH_TIER.SHORT : SEARCH_TIER.FULL;
+}
+
+export function problemSection(text: string): string | null {
+  return extractSection(text, PROBLEM_HEADING);
+}
+
+export function hasVerdict(text: string): boolean {
+  return VERDICT_LINE.test(extractSection(text, ALTERNATIVES_HEADING) ?? '');
+}
+
+export function renderAltPrompt(problem: string, tier: SearchTier): string {
+  return [PROMPT_PREAMBLE, `Tier: ${tier}`, PROMPT_PROBLEM_START, problem, PROMPT_END].join('\n');
+}
+
+/**
+ * The tier of a search prompt, or `null` when the prompt is not one the gate rendered. Anything outside
+ * the frame — other than the fallback prefix — disqualifies it: that is where solution hints would go.
+ */
+export function parseSearchPrompt(prompt: string | undefined): SearchTier | null {
+  let rest = prompt?.trim() ?? '';
+
+  if (rest.startsWith(FALLBACK_PREFIX)) {
+    rest = rest.slice(FALLBACK_PREFIX.length).trim();
+  }
+
+  const lines = rest.split('\n');
+  const tier = TIER_LINE.exec(lines[1] ?? '');
+
+  if (lines[0] !== PROMPT_PREAMBLE || tier === null || lines[2] !== PROMPT_PROBLEM_START) {
+    return null;
+  }
+
+  if (lines.at(-1) !== PROMPT_END || lines.indexOf(PROMPT_END) !== lines.length - 1) {
+    return null;
+  }
+
+  return tier[1] === SEARCH_TIER.SHORT ? SEARCH_TIER.SHORT : SEARCH_TIER.FULL;
+}
+
+/** What the gate needs from the transcript; indices are line positions, `-1` = not in this round. */
+export interface RoundRuns {
+  lastSearchIndex: number;
+  lastSearchTier: SearchTier | null;
+  lastReviewIndex: number;
+}
+
+/** Every step of the protocol that this round has not done yet; empty = the gate lets the call through. */
+export function missingSteps(runs: RoundRuns, planText: string): MissingStep[] {
+  if (problemSection(planText) === null) {
+    return [MISSING_STEP.PROBLEM_SECTION];
+  }
+
+  const missing: MissingStep[] = [];
+  const tierTooLow = runs.lastSearchTier === SEARCH_TIER.SHORT && planTier(planText) === SEARCH_TIER.FULL;
+
+  if (runs.lastSearchIndex < 0 || tierTooLow) {
+    missing.push(MISSING_STEP.ALTERNATIVES_SEARCH);
+  }
+
+  if (runs.lastReviewIndex < 0 || runs.lastReviewIndex < runs.lastSearchIndex) {
+    missing.push(MISSING_STEP.PLAN_REVIEW);
+  }
+
+  if (!hasVerdict(planText)) {
+    missing.push(MISSING_STEP.VERDICT);
+  }
+
+  return missing;
+}
