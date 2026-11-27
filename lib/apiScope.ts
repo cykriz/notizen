@@ -1,5 +1,6 @@
+import { getApiKeyConfig } from './apiKeyConfig';
 import { API_TAG_SCOPE_ENV, AUTH_VIA } from './apiKeyConstants';
-import { isCreatableTagPath, isNoteUnderPath, normalizeTagPath } from './tagTree';
+import { isCreatableTagPath, isNoteUnderPath, normalizeTagPath, type TagNode } from './tagTree';
 import type { AuthVia, NoteSummary } from './types';
 
 // Tag scope of the API key: the key only sees notes with a tag on or under the
@@ -16,6 +17,27 @@ interface ScopeCtx {
 export function getApiTagScope(): string {
   const scope = normalizeTagPath(process.env[API_TAG_SCOPE_ENV] ?? '');
   return isCreatableTagPath(scope) ? scope : '';
+}
+
+/**
+ * The scope tag the sidebar highlights for `username`, or '' (no highlight). Only
+ * the key's own user gets it, and only while the key is usable: docker-compose
+ * defaults the scope even with no key set, so the scope alone says nothing.
+ */
+export function getUiTagScope(username: string): string {
+  return getApiKeyConfig()?.username === username ? getApiTagScope() : '';
+}
+
+/** Whether a tag-tree node is the scope folder — exact, like isNoteInScope, so the
+ *  highlight never marks a folder the key cannot reach. */
+export function isScopeNode(node: Pick<TagNode, 'fullPath'>, scope: string): boolean {
+  return scope !== '' && node.fullPath === scope;
+}
+
+/** Moves the scope folder to the front; the order of every other node is kept. */
+export function scopeFirst(nodes: TagNode[], scope: string): TagNode[] {
+  const index = nodes.findIndex((n) => isScopeNode(n, scope));
+  return index <= 0 ? nodes : [nodes[index], ...nodes.slice(0, index), ...nodes.slice(index + 1)];
 }
 
 /** The only scope predicate. An empty scope admits nothing (fail-closed). */

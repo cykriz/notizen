@@ -31,9 +31,11 @@ import { viewStore } from './viewStore';
 
 interface AppSidebarProps {
   authEnabled: boolean;
+  // The API key's tag scope for this user, '' when none (lib/apiScope.ts getUiTagScope).
+  apiTagScope: string;
 }
 
-export function AppSidebar({ authEnabled }: AppSidebarProps) {
+export function AppSidebar({ authEnabled, apiTagScope }: AppSidebarProps) {
   const { notes, todos } = useData();
   const { isMobile } = useSidebar();
   const finePointer = useFinePointer();
@@ -68,6 +70,7 @@ export function AppSidebar({ authEnabled }: AppSidebarProps) {
     notes,
     displayNotes,
     currentTagPath,
+    apiTagScope,
     tagView: !isTodos && view === 'tags',
   });
 
@@ -146,6 +149,7 @@ export function AppSidebar({ authEnabled }: AppSidebarProps) {
           <TagNavigation
             notes={displayNotes}
             childNodes={tagChildren}
+            apiTagScope={apiTagScope}
             currentPath={currentTagPath}
             setCurrentPath={setCurrentTagPath}
             onFolderDeleted={handleFolderDeleted}

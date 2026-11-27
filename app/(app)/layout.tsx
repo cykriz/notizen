@@ -1,8 +1,9 @@
 import { listNotes } from '@/lib/fsNotes';
 import { listTodos } from '@/lib/fsTodos';
-import { getUserDataDir, isAuthEnabled, NoUsersConfiguredError, UnauthorizedError } from '@/lib/auth';
+import { getUserSession, isAuthEnabled, NoUsersConfiguredError, UnauthorizedError } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { LOGIN_PATH, SETUP_PATH } from '@/lib/pathConstants';
+import { getUiTagScope } from '@/lib/apiScope';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,9 +21,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const authEnabled = await isAuthEnabled();
   let notes: Awaited<ReturnType<typeof listNotes>> = [];
   let todos: Awaited<ReturnType<typeof listTodos>> = [];
+  let apiTagScope = '';
 
   try {
-    const root = await getUserDataDir();
+    const { root, username } = await getUserSession();
+    apiTagScope = getUiTagScope(username);
     [notes, todos] = await Promise.all([listNotes(root), listTodos(root)]);
   } catch (err) {
     if (err instanceof UnauthorizedError) {
@@ -42,7 +45,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <ViewportEffects />
         <AmbientLoadingGlow />
         <SidebarProvider>
-          <AppSidebar authEnabled={authEnabled} />
+          <AppSidebar authEnabled={authEnabled} apiTagScope={apiTagScope} />
           <CommandPaletteClient />
           <SidebarInset className="max-h-(--app-h) min-w-0">
             <div className="flex flex-1 flex-col min-h-0">

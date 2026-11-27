@@ -1,7 +1,19 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { API_TAG_SCOPE_ENV, AUTH_VIA } from './apiKeyConstants';
-import { ScopeInputError, filterNotesForCtx, getApiTagScope, isNoteInScope, scopeNoteInput } from './apiScope';
+import { API_KEY_ENV, API_KEY_MIN_LENGTH, API_TAG_SCOPE_ENV, API_USER_ENV, AUTH_VIA } from './apiKeyConstants';
+import {
+  ScopeInputError,
+  filterNotesForCtx,
+  getApiTagScope,
+  getUiTagScope,
+  isNoteInScope,
+  scopeFirst,
+  scopeNoteInput,
+} from './apiScope';
+import type { TagNode } from './tagTree';
+
+const node = (fullPath: string): TagNode => ({ segment: fullPath, fullPath, noteCount: 1, children: [] });
+const paths = (nodes: TagNode[]): string[] => nodes.map((n) => n.fullPath);
 
 const KEY = { via: AUTH_VIA.API_KEY };
 const COOKIE = { via: AUTH_VIA.COOKIE };
@@ -17,6 +29,33 @@ const body = (b: Body): Body => b;
 describe('apiScope', () => {
   afterEach(() => {
     process.env[API_TAG_SCOPE_ENV] = '';
+    process.env[API_KEY_ENV] = '';
+    process.env[API_USER_ENV] = '';
+  });
+
+  test('scopeFirst: scope node leads, the rest keeps its order', () => {
+    const nodes = ['a', 'b', 'corpus', 'z'].map(node);
+    expect(paths(scopeFirst(nodes, 'corpus'))).toEqual(['corpus', 'a', 'b', 'z']);
+    expect(paths(scopeFirst(['a/b', 'a/ki'].map(node), 'a/ki'))).toEqual(['a/ki', 'a/b']);
+    // Exact like isNoteInScope: the key cannot reach `Corpus`, so it is not the scope folder.
+    expect(paths(scopeFirst(['a', 'Corpus'].map(node), 'corpus'))).toEqual(['a', 'Corpus']);
+  });
+
+  test('scopeFirst: empty or absent scope leaves the list untouched', () => {
+    const nodes = ['a', 'b'].map(node);
+    expect(scopeFirst(nodes, '')).toBe(nodes);
+    expect(scopeFirst(nodes, 'corpus')).toBe(nodes);
+  });
+
+  test('getUiTagScope: only for the key user, only with a usable key', () => {
+    process.env[API_TAG_SCOPE_ENV] = 'corpus';
+    process.env[API_USER_ENV] = 'simon';
+    expect(getUiTagScope('simon')).toBe('');
+    process.env[API_KEY_ENV] = 'x'.repeat(API_KEY_MIN_LENGTH - 1);
+    expect(getUiTagScope('simon')).toBe('');
+    process.env[API_KEY_ENV] = 'x'.repeat(API_KEY_MIN_LENGTH);
+    expect(getUiTagScope('simon')).toBe('corpus');
+    expect(getUiTagScope('anna')).toBe('');
   });
 
   test('isNoteInScope: on or under the scope tag only', () => {

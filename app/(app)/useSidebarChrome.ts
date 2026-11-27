@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { scopeFirst } from '@/lib/apiScope';
 import { buildTagTree, getChildNodes, type TagNode } from '@/lib/tagTree';
 import type { NoteSummary } from '@/lib/types';
 import { usePinnedNotes } from './usePinnedNotes';
@@ -11,6 +12,8 @@ interface UseSidebarChromeParams {
   notes: NoteSummary[];
   displayNotes: NoteSummary[];
   currentTagPath: string;
+  // The API key's scope folder leads its level; '' leaves the order alphabetical.
+  apiTagScope: string;
   // The notes sidebar in tag mode — the only place the navigator can appear.
   tagView: boolean;
 }
@@ -34,6 +37,7 @@ export function useSidebarChrome({
   notes,
   displayNotes,
   currentTagPath,
+  apiTagScope,
   tagView,
 }: UseSidebarChromeParams): {
   pinnedNotes: NoteSummary[];
@@ -42,8 +46,8 @@ export function useSidebarChrome({
 } {
   const pinnedNotes = usePinnedNotes(notes);
   const tagChildren = useMemo(
-    () => getChildNodes(buildTagTree(displayNotes), currentTagPath),
-    [displayNotes, currentTagPath],
+    () => scopeFirst(getChildNodes(buildTagTree(displayNotes), currentTagPath), apiTagScope),
+    [displayNotes, currentTagPath, apiTagScope],
   );
 
   return {

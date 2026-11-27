@@ -11,6 +11,8 @@ All defined as CSS variables in `app/globals.css` (`:root` for light, `.dark` fo
 
 **Todo columns:** quadrant-inbox, quadrant-inbox-foreground, quadrant-do, quadrant-do-foreground, quadrant-done, quadrant-done-foreground
 
+**Tag navigator:** scope-tag (the API key's scope folder, inline in TagNavigation)
+
 **Chart:** chart-1, chart-2, chart-3, chart-4, chart-5
 
 **Sidebar:** sidebar, sidebar-foreground, sidebar-primary, sidebar-primary-foreground, sidebar-accent, sidebar-accent-foreground, sidebar-border, sidebar-ring

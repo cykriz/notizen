@@ -5,8 +5,10 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarSeparator,
 } from '@/components/ui/sidebar';
 import { FAILED_SYNC_TAG, NOTE_DRAG_MIME, NOTE_IDS_DRAG_MIME, pathHasReservedSegment } from '@/lib/constants';
+import { isScopeNode } from '@/lib/apiScope';
 import type { TagNode } from '@/lib/tagTree';
 import type { NoteSummary } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -22,13 +24,15 @@ interface TagNavigationProps {
   // renders at all also decides whether the block above it draws a separator —
   // one predicate, one place.
   childNodes: TagNode[];
+  // Highlighted as the folder AI-written notes land in; '' = none.
+  apiTagScope: string;
   currentPath: string;
   setCurrentPath: (path: string) => void;
   onFolderDeleted: () => void;
   exitSelection?: () => void;
 }
 
-export function TagNavigation({ notes, childNodes, currentPath, setCurrentPath, onFolderDeleted, exitSelection }: TagNavigationProps) {
+export function TagNavigation({ notes, childNodes, apiTagScope, currentPath, setCurrentPath, onFolderDeleted, exitSelection }: TagNavigationProps) {
   const { applyFolderTag } = useBatchTags();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [failedSyncOpen, setFailedSyncOpen] = useState(false);
@@ -128,28 +132,38 @@ export function TagNavigation({ notes, childNodes, currentPath, setCurrentPath, 
 
       {childNodes.length > 0 && (
         <SidebarMenu>
-          {childNodes.map((node) => (
-            <SidebarMenuItem key={node.fullPath}>
-              <SidebarMenuButton
-                onClick={() => {
-                  setCurrentPath(node.fullPath);
-                }}
-                onDragOver={(e) => {
-                  handleDragOverFolder(e, node.fullPath);
-                }}
-                onDrop={(e) => {
-                  handleDropOnFolder(e, node.fullPath);
-                }}
-                className={cn('h-auto', {
-                  'bg-primary/10 ring-2 ring-inset ring-primary/60': dragOverPath === node.fullPath,
-                })}
-              >
-                <TagFolderIcon />
-                <span className="truncate">{node.segment}</span>
-              </SidebarMenuButton>
-              <SidebarMenuBadge>{node.noteCount}</SidebarMenuBadge>
-            </SidebarMenuItem>
-          ))}
+          {childNodes.map((node, index) => {
+            const isScope = isScopeNode(node, apiTagScope);
+            return (
+              <SidebarMenuItem key={node.fullPath}>
+                <SidebarMenuButton
+                  onClick={() => {
+                    setCurrentPath(node.fullPath);
+                  }}
+                  onDragOver={(e) => {
+                    handleDragOverFolder(e, node.fullPath);
+                  }}
+                  onDrop={(e) => {
+                    handleDropOnFolder(e, node.fullPath);
+                  }}
+                  className={cn('h-auto', {
+                    // Scope color on label and TagFolderIcon (its own text-primary loses to the
+                    // descendant selector), and kept on hover.
+                    'font-medium text-scope-tag hover:text-scope-tag [&_svg]:text-scope-tag': isScope,
+                    'bg-primary/10 ring-2 ring-inset ring-primary/60': dragOverPath === node.fullPath,
+                  })}
+                >
+                  <TagFolderIcon />
+                  <span className="truncate">{node.segment}</span>
+                  {isScope && <span className="sr-only">KI-Ordner</span>}
+                </SidebarMenuButton>
+                <SidebarMenuBadge>{node.noteCount}</SidebarMenuBadge>
+                {/* Sets the AI folder apart from the user's own folders below it. mt-2 mirrors
+                    SidebarMenu's gap-2, so the line sits centred between the two rows. */}
+                {isScope && index === 0 && childNodes.length > 1 && <SidebarSeparator className="mt-2" />}
+              </SidebarMenuItem>
+            );
+          })}
         </SidebarMenu>
       )}
 
