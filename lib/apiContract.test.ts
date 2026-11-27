@@ -106,6 +106,7 @@ const ok = route({ access: 'key', summary: 's', responses: { 200: z.null() } }, 
 // These are the facts a client cannot work correctly without; each must stay in it.
 const SKILL_RELIES_ON = [
   { where: 'info.description', text: 'Notes outside the scope answer 404' },
+  { where: 'info.description', text: 'Every tag the key assigns is placed under the scope; tags a note already carries stay unchanged' },
   { where: 'PUT /api/notes/{id}', text: 're-apply the change to it and retry once' },
   { where: 'PUT /api/notes/{id}', text: 'deletes that file permanently' },
   { where: 'PUT /api/todos/{id}', text: 're-apply the change to it and retry once' },

@@ -258,7 +258,9 @@ return `401`.
 
 **Tag scope.** The key sees only notes with a tag on or under `NOTIZEN_API_TAG_SCOPE`
 (`docker-compose.yml` defaults it to `corpus`); everything else answers `404`, including in
-the trash. Notes written with the key without such a tag get the scope tag added. Todos are
+the trash. Every tag the key assigns is placed under the scope (`privat/x` → `corpus/privat/x`),
+so AI tags never mix with your own; tags a note already carries stay unchanged, and a note left
+without a scope tag gets the scope tag added. Todos are
 not scoped. An empty scope gives the key no note access at all — the app itself has no
 default, so outside Docker (e.g. `bun --bun next dev`) set it yourself, or key writes answer
 `400 No API tag scope configured`:

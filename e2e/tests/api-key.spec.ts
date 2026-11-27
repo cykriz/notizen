@@ -94,7 +94,7 @@ test.describe('API key', () => {
     expect(await withId.text()).not.toContain(token);
 
     const retag = await keyApi.put(`/api/notes/${inScope.id}`, { data: { tags: ['privat'] } });
-    expect(((await retag.json()) as Note).tags).toEqual(['privat', TEST_API_SCOPE]);
+    expect(((await retag.json()) as Note).tags).toEqual([`${TEST_API_SCOPE}/privat`]);
 
     // A stale X-Expected-UpdatedAt on a foreign note must not leak it via the 409 body.
     const stale = await keyApi.put(`/api/notes/${privat.id}`, {
@@ -107,6 +107,13 @@ test.describe('API key', () => {
     // Valid cookie AND valid key: the key path (with scope) decides.
     const both = await request.get(`/api/notes/${privat.id}`, { headers: AUTH });
     expect(both.status()).toBe(404);
+  });
+
+  test('a key update keeps the personal tags a note carries and places new ones under the scope', async ({ request }) => {
+    const note = await createWithCookie(request, 'Mixed tags', [tag('x'), 'privat']);
+    const res = await keyApi.put(`/api/notes/${note.id}`, { data: { tags: [tag('x'), 'privat', 'neu'] } });
+    expect(res.status()).toBe(200);
+    expect(((await res.json()) as Note).tags).toEqual([tag('x'), 'privat', tag('neu')]);
   });
 
   test('search limit is capped', async ({ request }) => {

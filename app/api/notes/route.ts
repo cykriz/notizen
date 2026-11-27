@@ -14,7 +14,7 @@ export const GET = route({
 
 export const POST = route({
   access: 'key',
-  summary: 'Create a note; the scope tag is added when no tag lies in scope',
+  summary: 'Create a note; with a key every tag is placed under the scope (no tags → the scope tag)',
   body: CreateNoteSchema,
   responses: { 201: ApiNoteSchema },
 }, async ({ session, body, reply }) => {

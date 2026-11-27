@@ -9,8 +9,10 @@ function describeScope(scope: string): string {
   const scopeLine =
     scope === ''
       ? 'No tag scope is configured: notes are not accessible with this key.'
-      : `Tag scope: "${scope}". Only notes with a tag on or under "${scope}" are visible; `
-        + `writes without such a tag get "${scope}" added. Notes outside the scope answer 404.`;
+      : `Tag scope: "${scope}". Only notes with a tag on or under "${scope}" are visible. `
+        + 'Every tag the key assigns is placed under the scope; tags a note already carries stay unchanged '
+        + `(e.g. "privat/x" becomes "${scope}/privat/x"); a note left without a tag in scope gets "${scope}" added. `
+        + 'Notes outside the scope answer 404.';
   return [
     'Notes and todos of a personal notes app. Authenticate with `Authorization: Bearer <key>`.',
     scopeLine,

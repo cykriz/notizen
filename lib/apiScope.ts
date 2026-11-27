@@ -8,6 +8,8 @@ import type { AuthVia, NoteSummary } from './types';
 
 interface ScopeCtx {
   via: AuthVia;
+  // The note a key PUT targets, loaded by route()'s scope check (lib/apiSession.ts).
+  note?: Pick<NoteSummary, 'tags'>;
 }
 
 /** The configured scope tag, normalized. Unset or invalid → '' (no note access). */
@@ -44,11 +46,15 @@ export class ScopeInputError extends Error {
 }
 
 /**
- * Applies the scope to a key-written note body (POST, or PUT carrying `tags`):
- * normalizes the tags and adds the scope tag when none lies in scope, so a key
- * write can neither create a note outside the scope nor tag one out of it.
- * A key POST with `id` is rejected: createNote's idempotent replay would return
- * an existing — possibly out-of-scope — note (lib/fsNotes.ts createNote).
+ * Applies the scope to a key-written note body (POST, or PUT carrying `tags`) so AI
+ * tags never mix with the user's own: tags are normalized; a tag the note already
+ * carries (ctx.note, matched on its normalized form) keeps its stored spelling; a tag
+ * on or under the scope stays; every other tag is moved under it (`privat/x` →
+ * `<scope>/privat/x`). Duplicates go (first spelling wins), and if no tag lies in
+ * scope — only old personal tags left — the scope tag is added, so a key write never
+ * drops a note out of the scope. A key POST with `id` is rejected: createNote's
+ * idempotent replay would return an existing — possibly out-of-scope — note
+ * (lib/fsNotes.ts createNote).
  */
 export function scopeNoteInput<T extends { tags?: string[]; id?: string }>(
   ctx: ScopeCtx,
@@ -72,6 +78,16 @@ export function scopeNoteInput<T extends { tags?: string[]; id?: string }>(
     throw new ScopeInputError('No API tag scope configured');
   }
 
-  const tags = normalizeTagList(body.tags ?? []);
-  return { ...body, tags: isNoteInScope({ tags }, scope) ? tags : [...tags, scope] };
+  const existing = new Map((ctx.note?.tags ?? []).map((t) => [normalizeTagPath(t), t]));
+  const tags = new Map<string, string>();
+  for (const tag of normalizeTagList(body.tags ?? [])) {
+    const placed = existing.get(tag) ?? (isNoteInScope({ tags: [tag] }, scope) ? tag : `${scope}/${tag}`);
+    const key = normalizeTagPath(placed);
+    if (!tags.has(key)) {
+      tags.set(key, placed);
+    }
+  }
+
+  const list = [...tags.values()];
+  return { ...body, tags: isNoteInScope({ tags: list }, scope) ? list : [...list, scope] };
 }

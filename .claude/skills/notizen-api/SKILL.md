@@ -41,6 +41,7 @@ These are the user's conventions, not API facts.
 - "Merk dir …" / a quick thought → create a note **without asking about structure**, tagged
   `<scope>/eingang`, title = a short gist, body = the user's own words plus today's date (`TT.MM.JJJJ`).
 - Only if the user names a place ("unter Projekte") file it there directly (`<scope>/projekte`).
+- Every tag you assign is written as `<scope>/…`; never touch a note's personal tags.
 - Organise **only on request** ("räum den Eingang auf"): move notes from `<scope>/eingang`
   into fitting sub-tags, merge duplicates, and keep `<scope>/index` up to date — one line per
   topic with a link (a "map of content").

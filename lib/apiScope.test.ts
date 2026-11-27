@@ -44,12 +44,31 @@ describe('apiScope', () => {
   });
 
   describe('scopeNoteInput', () => {
-    test('normalizes, dedupes, drops invalid tags and adds the scope tag only when needed', () => {
+    test('normalizes, dedupes, drops invalid tags and falls back to the scope tag', () => {
       process.env[API_TAG_SCOPE_ENV] = 'corpus';
       expect(scopeNoteInput(KEY, { tags: ['Corpus/Projekt'] }, { isCreate: true }).tags).toEqual(['corpus/projekt']);
       expect(scopeNoteInput(KEY, { tags: ['Corpus', 'corpus', '  '] }, { isCreate: true }).tags).toEqual(['corpus']);
-      expect(scopeNoteInput(KEY, { tags: ['privat'] }, { isCreate: false }).tags).toEqual(['privat', 'corpus']);
       expect(scopeNoteInput(KEY, body({}), { isCreate: true }).tags).toEqual(['corpus']);
+    });
+
+    test('every new tag is placed under the scope', () => {
+      process.env[API_TAG_SCOPE_ENV] = 'corpus';
+      const place = (tags: string[]) => scopeNoteInput(KEY, { tags }, { isCreate: true }).tags;
+      expect(place(['privat'])).toEqual(['corpus/privat']);
+      expect(place(['Privat/Gesundheit'])).toEqual(['corpus/privat/gesundheit']);
+      expect(place(['corpus/x', 'corpus'])).toEqual(['corpus/x', 'corpus']);
+      expect(place(['privat', 'corpus/privat'])).toEqual(['corpus/privat']);
+    });
+
+    test('a key PUT keeps the tags the note already carries and places only new ones', () => {
+      process.env[API_TAG_SCOPE_ENV] = 'corpus';
+      const put = (note: string[], tags: string[]) =>
+        scopeNoteInput({ ...KEY, note: { tags: note } }, { tags }, { isCreate: false }).tags;
+      expect(put(['Privat', 'corpus/x'], ['privat', 'corpus/x', 'neu'])).toEqual(['Privat', 'corpus/x', 'corpus/neu']);
+      // Dropping the scope tag would lose the note: the scope tag comes back.
+      expect(put(['privat', 'corpus/x'], ['privat'])).toEqual(['privat', 'corpus']);
+      // A case variant of an existing tag is the same tag, not a second one.
+      expect(put(['Corpus/Privat', 'corpus/x'], ['Corpus/Privat', 'privat', 'corpus/x'])).toEqual(['Corpus/Privat', 'corpus/x']);
     });
 
     test('a key PUT without tags leaves the body alone', () => {
