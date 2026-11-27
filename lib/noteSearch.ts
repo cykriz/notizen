@@ -1,7 +1,10 @@
 import { NOTE_SEARCH_DEFAULT_LIMIT, NOTE_SEARCH_MAX_LIMIT, NOTE_SEARCH_SNIPPET_CHARS } from './noteSearchConstants';
 import { isNoteUnderPath } from './tagTree';
 import type { NoteWithContent } from './fsNoteContent';
-import type { NoteSearchHit } from './apiSchemas';
+import type { z } from 'zod';
+import type { NoteSearchHitSchema } from './entitySchemas';
+
+type NoteSearchHit = z.infer<typeof NoteSearchHitSchema>;
 
 interface Scored {
   note: NoteWithContent;

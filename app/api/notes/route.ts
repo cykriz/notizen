@@ -1,39 +1,24 @@
-import { type NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 import { listNotes, createNote } from '@/lib/fsNotes';
-import { getApiSession } from '@/lib/auth';
-import { errorResponse, formatZodError } from '@/lib/apiHelpers';
+import { route } from '@/lib/apiRoute';
 import { CreateNoteSchema } from '@/lib/apiSchemas';
 import { filterNotesForCtx, scopeNoteInput } from '@/lib/apiScope';
+import { ApiNoteSchema, ApiNoteSummarySchema } from '@/lib/entitySchemas';
 
-export async function GET() {
-  try {
-    const session = await getApiSession();
-    const notes = await listNotes(session.root);
-    return NextResponse.json(filterNotesForCtx(session, notes));
-  } catch (err) {
-    return errorResponse(err);
-  }
-}
+export const GET = route({
+  access: 'key',
+  summary: 'List notes in scope (no bodies) — prefer /api/notes/search',
+  responses: { 200: z.array(ApiNoteSummarySchema) },
+}, async ({ session, reply }) => reply(200, filterNotesForCtx(session, await listNotes(session.root))));
 
-export async function POST(request: NextRequest) {
-  try {
-    const session = await getApiSession();
-    const body: unknown = await request.json();
-    const parsed = CreateNoteSchema.safeParse(body);
-
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: formatZodError(parsed.error) },
-        { status: 400 }
-      );
-    }
-
-    const input = scopeNoteInput(session, parsed.data, { isCreate: true });
-    const note = await createNote(input, session.root);
-    revalidatePath('/notes');
-    return NextResponse.json(note, { status: 201 });
-  } catch (err) {
-    return errorResponse(err);
-  }
-}
+export const POST = route({
+  access: 'key',
+  summary: 'Create a note; the scope tag is added when no tag lies in scope',
+  body: CreateNoteSchema,
+  responses: { 201: ApiNoteSchema },
+}, async ({ session, body, reply }) => {
+  const note = await createNote(scopeNoteInput(session, body, { isCreate: true }), session.root);
+  revalidatePath('/notes');
+  return reply(201, note);
+});

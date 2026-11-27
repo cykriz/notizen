@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import type { Todo } from './types';
+import { ApiTodoSchema } from './entitySchemas';
 import { ensureDir } from './fsHelpers';
 import { toUsableQuadrant } from './quadrantAlias';
 import { enforceDoLimit } from './todoColumns';
@@ -13,8 +14,9 @@ function todosPath(root: string): string {
 }
 
 /**
- * Repairs stored todos on read: per-row quadrant rescue (toUsableQuadrant owns that
- * rule) plus the list-level WIP cap (enforceDoLimit owns that one).
+ * Repairs stored todos on read: per-row rescue (quadrant via toUsableQuadrant, unknown
+ * keys and a malformed `order` dropped — repairRow) plus the list-level WIP cap
+ * (enforceDoLimit owns that one).
  *
  * Nothing else repairs these values: the parse below is an unvalidated cast, so
  * GET /api/todos would serve them as-is, and UpdateTodoSchema only validates the
@@ -29,11 +31,18 @@ function todosPath(root: string): string {
  * one anyway. The correction arrives with the server data instead.
  */
 function normalizeTodos(todos: Todo[]): Todo[] {
-  const rescued = todos.map((t) => {
-    const usable = toUsableQuadrant(t.quadrant);
-    return usable === t.quadrant ? t : { ...t, quadrant: usable };
-  });
-  return enforceDoLimit(rescued);
+  return enforceDoLimit(todos.map(repairRow));
+}
+
+// Every reply passes route()'s strict ApiTodoSchema, so an unknown key or a
+// malformed `order` in one stored row would turn GET /api/todos into a 500 and stall
+// the offline pull. Dropping them here is the same rescue lib/schemas.ts makes on the
+// client (`order` .catch), applied where the data enters.
+const STORED_KEYS = new Set([...Object.keys(ApiTodoSchema.shape), 'trashedAt']);
+
+function repairRow(t: Todo): Todo {
+  const kept = Object.entries(t).filter(([k, v]) => STORED_KEYS.has(k) && (k !== 'order' || typeof v === 'number'));
+  return { ...Object.fromEntries(kept), quadrant: toUsableQuadrant(t.quadrant) } as Todo;
 }
 
 export async function readTodos(root: string): Promise<Todo[]> {

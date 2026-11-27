@@ -1,17 +1,9 @@
-import { NOTE_PATHS } from './openapiNotes';
-import { TODO_PATHS } from './openapiTodos';
-import { jsonResponse, type PathDocs } from './openapiHelpers';
+import { API_ROUTES } from './apiManifest';
+import { getContract, HTTP_METHODS } from './apiRoute';
+import { operationDoc, type JsonSchema } from './openapiHelpers';
 
-// The OpenAPI 3.1 document of the API-key surface (GET /api/openapi.json). It
-// documents exactly API_KEY_OPERATIONS — lib/apiSurface.test.ts enforces that.
-
-export const SPEC_PATHS: PathDocs = {
-  ...NOTE_PATHS,
-  ...TODO_PATHS,
-  '/api/openapi.json': {
-    get: { summary: 'This document', responses: { 200: jsonResponse('OpenAPI 3.1 document') } },
-  },
-};
+// The OpenAPI 3.1 document of the API-key surface (GET /api/openapi.json), built
+// from the route() contracts: exactly the operations declared `access: 'key'`.
 
 function describeScope(scope: string): string {
   const scopeLine =
@@ -27,12 +19,26 @@ function describeScope(scope: string): string {
   ].join('\n\n');
 }
 
+function keyPaths(): Record<string, Record<string, JsonSchema>> {
+  const paths: Record<string, Record<string, JsonSchema>> = {};
+  for (const [path, module] of Object.entries(API_ROUTES)) {
+    for (const method of HTTP_METHODS) {
+      const contract = getContract(module[method]);
+      if (contract?.access === 'key') {
+        paths[path] = { ...paths[path], [method.toLowerCase()]: operationDoc(contract) };
+      }
+    }
+  }
+
+  return paths;
+}
+
 export function buildOpenApiSpec(scope: string): Record<string, unknown> {
   return {
     openapi: '3.1.0',
     info: { title: 'Notizen API', version: '1', description: describeScope(scope) },
     components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } },
     security: [{ bearer: [] }],
-    paths: SPEC_PATHS,
+    paths: keyPaths(),
   };
 }

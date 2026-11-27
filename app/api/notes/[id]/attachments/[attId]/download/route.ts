@@ -1,13 +1,12 @@
-import { type NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import fs from 'fs/promises';
 import { createReadStream } from 'fs';
 import { Readable } from 'stream';
 import { getAttachmentFilePath } from '@/lib/fsNotes';
-import { getNoteSession } from '@/lib/apiSession';
-import { errorResponse } from '@/lib/apiHelpers';
+import { rawRoute } from '@/lib/apiRoute';
+import { IdParams, liveNoteScope } from '@/lib/apiSchemas';
 import { contentDisposition } from '@/lib/contentDisposition';
-
-interface RouteParams { params: Promise<{ id: string; attId: string }> }
 
 interface ByteRange { start: number; end: number }
 
@@ -62,52 +61,60 @@ function parseRange(header: string | null, size: number): ByteRange | null | 'un
   return { start, end };
 }
 
-export async function GET(request: NextRequest, { params }: RouteParams) {
-  try {
-    const { id, attId } = await params;
-    const { root } = await getNoteSession(id);
-    const { filePath, fileName, mimeType } = await getAttachmentFilePath(id, attId, root);
+// Content-Type is the attachment's own MIME type, hence the wildcard.
+const FILE = '*/*';
 
-    const stat = await fs.stat(filePath);
-    const size = stat.size;
+export const GET = rawRoute({
+  access: 'key',
+  scopedNote: liveNoteScope,
+  summary: 'Download an attachment (supports Range requests)',
+  params: IdParams.extend({ attId: z.string() }),
+  headers: z.object({ Range: z.string().optional().describe('Single byte range, e.g. "bytes=0-1023"') }),
+  responses: {
+    200: { contentType: FILE, description: "File bytes; Content-Type is the attachment's MIME type" },
+    206: { contentType: FILE, description: 'Partial content (Range request)' },
+    416: { description: 'Range not satisfiable — empty body, Content-Range carries the size' },
+  },
+}, async ({ session, params, headers }) => {
+  const { filePath, fileName, mimeType } = await getAttachmentFilePath(params.id, params.attId, session.root);
 
-    const baseHeaders: Record<string, string> = {
-      'Content-Type': mimeType,
-      'Content-Disposition': contentDisposition(fileName, { inline: false }),
-      'X-Content-Type-Options': 'nosniff',
-      'Accept-Ranges': 'bytes',
-    };
+  const stat = await fs.stat(filePath);
+  const size = stat.size;
 
-    const range = parseRange(request.headers.get('range'), size);
-    if (range === 'unsatisfiable') {
-      return new NextResponse(null, {
-        status: 416,
-        headers: { 'Content-Range': `bytes */${String(size)}`, 'Accept-Ranges': 'bytes' },
-      });
-    }
+  const baseHeaders: Record<string, string> = {
+    'Content-Type': mimeType,
+    'Content-Disposition': contentDisposition(fileName, { inline: false }),
+    'X-Content-Type-Options': 'nosniff',
+    'Accept-Ranges': 'bytes',
+  };
 
-    // Range request → 206 with the requested byte slice (enables seeking and
-    // Safari/iOS media playback, which refuses to play without 206 support).
-    if (range !== null) {
-      const { start, end } = range;
-      const nodeStream = createReadStream(filePath, { start, end });
-      const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream;
-      return new NextResponse(webStream, {
-        status: 206,
-        headers: {
-          ...baseHeaders,
-          'Content-Range': `bytes ${String(start)}-${String(end)}/${String(size)}`,
-          'Content-Length': String(end - start + 1),
-        },
-      });
-    }
+  const range = parseRange(headers.Range ?? null, size);
+  if (range === 'unsatisfiable') {
+    return new NextResponse(null, {
+      status: 416,
+      headers: { 'Content-Range': `bytes */${String(size)}`, 'Accept-Ranges': 'bytes' },
+    });
+  }
 
-    const nodeStream = createReadStream(filePath);
+  // Range request → 206 with the requested byte slice (enables seeking and
+  // Safari/iOS media playback, which refuses to play without 206 support).
+  if (range !== null) {
+    const { start, end } = range;
+    const nodeStream = createReadStream(filePath, { start, end });
     const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream;
     return new NextResponse(webStream, {
-      headers: { ...baseHeaders, 'Content-Length': String(size) },
+      status: 206,
+      headers: {
+        ...baseHeaders,
+        'Content-Range': `bytes ${String(start)}-${String(end)}/${String(size)}`,
+        'Content-Length': String(end - start + 1),
+      },
     });
-  } catch (err) {
-    return errorResponse(err);
   }
-}
+
+  const nodeStream = createReadStream(filePath);
+  const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream;
+  return new NextResponse(webStream, {
+    headers: { ...baseHeaders, 'Content-Length': String(size) },
+  });
+});

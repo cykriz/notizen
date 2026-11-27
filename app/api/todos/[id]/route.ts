@@ -1,63 +1,46 @@
-import { type NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { getTodo, updateTodo, deleteTodo } from '@/lib/fsTodos';
-import { getApiSession } from '@/lib/auth';
-import { checkConflict, errorResponse, formatZodError, idempotentDelete } from '@/lib/apiHelpers';
-import { UpdateTodoSchema } from '@/lib/apiSchemas';
+import { route } from '@/lib/apiRoute';
+import { findConflict, ignoreNotFound } from '@/lib/apiHelpers';
+import { ExpectedVersionHeaders, IdParams, UpdateTodoSchema } from '@/lib/apiSchemas';
+import { ApiTodoSchema, ErrorSchema, SuccessSchema, TodoConflictSchema } from '@/lib/entitySchemas';
 
-interface RouteParams {
-  params: Promise<{ id: string }>;
-}
+export const GET = route({
+  access: 'key',
+  summary: 'Get a todo',
+  params: IdParams,
+  responses: { 200: ApiTodoSchema, 404: ErrorSchema },
+}, async ({ session, params, reply }) => {
+  const todo = await getTodo(params.id, session.root);
+  return todo ? reply(200, todo) : reply(404, { error: 'Todo not found' });
+});
 
-export async function GET(_request: NextRequest, { params }: RouteParams) {
-  try {
-    const { root } = await getApiSession();
-    const { id } = await params;
-    const todo = await getTodo(id, root);
-
-    if (!todo) {
-      return NextResponse.json({ error: 'Todo not found' }, { status: 404 });
-    }
-
-    return NextResponse.json(todo);
-  } catch (err) {
-    return errorResponse(err);
+export const PUT = route({
+  access: 'key',
+  summary: 'Update a todo; completed: true ticks it off',
+  description: 'On 409 the body carries the current todo in serverVersion: re-apply the change to it and retry once.',
+  params: IdParams,
+  headers: ExpectedVersionHeaders,
+  body: UpdateTodoSchema,
+  responses: { 200: ApiTodoSchema, 404: ErrorSchema, 409: TodoConflictSchema },
+}, async ({ session, params, headers, body, reply }) => {
+  const conflict = await findConflict(headers['X-Expected-UpdatedAt'], () => getTodo(params.id, session.root));
+  if (conflict) {
+    return reply(409, { error: 'conflict', serverVersion: conflict });
   }
-}
 
-export async function PUT(request: NextRequest, { params }: RouteParams) {
-  try {
-    const { root } = await getApiSession();
-    const { id } = await params;
-    const body: unknown = await request.json();
-    const parsed = UpdateTodoSchema.safeParse(body);
+  const todo = await updateTodo(params.id, body, session.root);
+  revalidatePath('/todos');
+  return reply(200, todo);
+});
 
-    if (!parsed.success) {
-      return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
-    }
-
-    const conflict = await checkConflict(request, () => getTodo(id, root));
-
-    if (conflict) {
-      return conflict;
-    }
-
-    const todo = await updateTodo(id, parsed.data, root);
-    revalidatePath('/todos');
-    return NextResponse.json(todo);
-  } catch (err) {
-    return errorResponse(err);
-  }
-}
-
-export async function DELETE(_request: NextRequest, { params }: RouteParams) {
-  try {
-    const { root } = await getApiSession();
-    const { id } = await params;
-    const response = await idempotentDelete(() => deleteTodo(id, root));
-    revalidatePath('/todos');
-    return response;
-  } catch (err) {
-    return errorResponse(err);
-  }
-}
+export const DELETE = route({
+  access: 'key',
+  summary: 'Move a todo to the trash (restorable); idempotent — an unknown or trashed id also answers 200',
+  params: IdParams,
+  responses: { 200: SuccessSchema },
+}, async ({ session, params, reply }) => {
+  await ignoreNotFound(() => deleteTodo(params.id, session.root));
+  revalidatePath('/todos');
+  return reply(200, { success: true });
+});

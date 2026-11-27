@@ -1,37 +1,23 @@
-import { type NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 import { listTodos, createTodo } from '@/lib/fsTodos';
-import { getApiSession } from '@/lib/auth';
-import { errorResponse, formatZodError } from '@/lib/apiHelpers';
+import { route } from '@/lib/apiRoute';
 import { CreateTodoSchema } from '@/lib/apiSchemas';
+import { ApiTodoSchema } from '@/lib/entitySchemas';
 
-export async function GET() {
-  try {
-    const { root } = await getApiSession();
-    const todos = await listTodos(root);
-    return NextResponse.json(todos);
-  } catch (err) {
-    return errorResponse(err);
-  }
-}
+export const GET = route({
+  access: 'key',
+  summary: 'List todos (todos are never tag-scoped)',
+  responses: { 200: z.array(ApiTodoSchema) },
+}, async ({ session, reply }) => reply(200, await listTodos(session.root)));
 
-export async function POST(request: NextRequest) {
-  try {
-    const { root } = await getApiSession();
-    const body: unknown = await request.json();
-    const parsed = CreateTodoSchema.safeParse(body);
-
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: formatZodError(parsed.error) },
-        { status: 400 }
-      );
-    }
-
-    const todo = await createTodo(parsed.data, root);
-    revalidatePath('/todos');
-    return NextResponse.json(todo, { status: 201 });
-  } catch (err) {
-    return errorResponse(err);
-  }
-}
+export const POST = route({
+  access: 'key',
+  summary: 'Create a todo — use quadrant "inbox" ("Eingang")',
+  body: CreateTodoSchema,
+  responses: { 201: ApiTodoSchema },
+}, async ({ session, body, reply }) => {
+  const todo = await createTodo(body, session.root);
+  revalidatePath('/todos');
+  return reply(201, todo);
+});

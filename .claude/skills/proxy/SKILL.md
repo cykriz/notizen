@@ -13,7 +13,7 @@ Next.js 16 renamed middleware to proxy. The file exports `proxy(request)` and a 
 - **No users configured** → redirect to `/setup` (API routes get 401)
 - **Auth decision** → `resolveRequestAuth(authorizationHeader, cookie)` (`lib/requestAuth.ts`), the same function `lib/auth.ts` uses, so proxy and handlers cannot disagree. A `Bearer` header means key-only (the cookie is ignored); any other `Authorization` header is ignored and the cookie decides (signature + expiry + user + password-hash prefix)
 - **No/invalid credential** → redirect to `/login` (API routes get 401)
-- **API key on a page** (outside `/api/`) → redirect to `/login`. Whether an API handler accepts the key is the handler's opt-in (`getApiSession`), not the proxy's
+- **API key on a page** (outside `/api/`) → redirect to `/login`. Whether an API handler accepts the key is the handler's opt-in (`access: 'key'` in its `route()` contract), not the proxy's
 
 ## Session Cookies (`lib/sessionCookie.ts`)
 
@@ -28,7 +28,7 @@ Payload: `{ sub: username, phash: passwordHashPrefix, exp: unixTimestamp }`
 | `resolveRequestAuth(header, cookie)` | The one auth decision → `{ username, via } \| null` (`lib/requestAuth.ts`) |
 | `getSessionUsername()` | Cookie-only, from `next/headers` (`lib/auth.ts`) |
 | `getUserSession()` / `getUserDataDir()` | Cookie-only `{ root, username }` / root; throw `UnauthorizedError` or `NoUsersConfiguredError` |
-| `getApiSession()` | Cookie **or** API key → `{ root, username, via }`. Only the handlers in `API_KEY_OPERATIONS` call it (`lib/apiSurface.test.ts`) |
+| `getApiSession()` | Cookie **or** API key → `{ root, username, via }`. Called by `route()` for `access: 'key'` (`lib/apiRoute.ts`); the key surface is pinned in `lib/apiContract.test.ts` |
 | `requireAuth()` / `requireAuthSession()` | Cookie-only, redirect to `/login` on auth errors only; non-auth errors propagate to the nearest error boundary |
 
 Secret stored at `NOTES_ROOT/.auth/secret.key` (auto-generated on first use).

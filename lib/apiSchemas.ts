@@ -1,11 +1,11 @@
 import { z } from 'zod';
+import { SYNC_ENTITY } from './constants';
 import { TodoQuadrantInputSchema } from './quadrantAlias';
-import { ConflictResponseSchema, NoteResponseSchema, TodoResponseSchema } from './schemas';
-import { NOTE_SEARCH_SNIPPET_CHARS } from './noteSearchConstants';
+import { NOTE_SEARCH_DEFAULT_LIMIT, NOTE_SEARCH_MAX_LIMIT } from './noteSearchConstants';
 
-// Request bodies of the API-key routes — one source for route validation AND the
-// OpenAPI spec (lib/openapi*.ts), so the docs cannot drift from what a route
-// accepts. `.describe()` texts end up in the spec verbatim.
+// Request inputs of the API-key routes. route() (lib/apiRoute.ts) validates with
+// them and the OpenAPI spec renders them, so the docs cannot drift from what a
+// route accepts. `.describe()` texts end up in the spec verbatim.
 
 export const CreateNoteSchema = z.object({
   title: z.string().min(1).describe('Note title'),
@@ -44,23 +44,27 @@ export const UpdateTodoSchema = z.object({
   completed: z.boolean().optional().describe('true = done (ticked off); unrelated to the "do" column'),
 });
 
-// What checkConflict (lib/apiHelpers.ts) actually returns on 409: the full
-// current entity. ConflictResponseSchema only pins `updatedAt` for the client.
-export const NoteConflictSchema = ConflictResponseSchema.extend({ serverVersion: NoteResponseSchema });
-export const TodoConflictSchema = ConflictResponseSchema.extend({ serverVersion: TodoResponseSchema });
-
-// One hit of GET /api/notes/search (lib/noteSearch.ts derives its type from this).
-export const NoteSearchHitSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  tags: z.array(z.string()),
-  updatedAt: z.string(),
-  snippet: z
-    .string()
-    .describe(
-      `About ${String(NOTE_SEARCH_SNIPPET_CHARS)} characters of body text around the first body match, `
-      + 'else the start of the body',
-    ),
+// GET /api/notes/search. An over-large `limit` is clamped by searchNotes
+// (lib/noteSearch.ts) to the maximum; a non-numeric one answers 400.
+export const NoteSearchQuerySchema = z.object({
+  q: z.string({ message: 'Query parameter q is required' }).trim().min(1, 'Query parameter q is required'),
+  tag: z.string().optional().describe('Only notes on or under this tag'),
+  limit: z.coerce
+    .number()
+    .optional()
+    .describe(`Default ${String(NOTE_SEARCH_DEFAULT_LIMIT)}, capped at ${String(NOTE_SEARCH_MAX_LIMIT)}`),
 });
 
-export type NoteSearchHit = z.infer<typeof NoteSearchHitSchema>;
+// The optimistic-concurrency header of both PUT routes (lib/apiHelpers.ts findConflict).
+export const ExpectedVersionHeaders = z.object({
+  'X-Expected-UpdatedAt': z.string().optional().describe('updatedAt the change is based on; a mismatch answers 409'),
+});
+
+// The `[type]` path segment of the three trash routes. An enum, so `type` is
+// narrowed for the branch that follows and a third entity type cannot be forgotten.
+export const TrashTypeSchema = z.enum([SYNC_ENTITY.NOTE, SYNC_ENTITY.TODO], { message: 'Invalid trash item type' });
+
+// `{id}` path segment, and the scope hook of route() for routes whose `{id}` is a
+// live note (lib/apiRoute.ts scopedNote).
+export const IdParams = z.object({ id: z.string() });
+export const liveNoteScope = { trashed: false, id: (p: { id: string }) => p.id };

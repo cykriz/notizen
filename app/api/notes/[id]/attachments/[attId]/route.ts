@@ -1,17 +1,15 @@
-import { type NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { deleteAttachment } from '@/lib/fsNotes';
-import { getUserDataDir } from '@/lib/auth';
-import { errorResponse } from '@/lib/apiHelpers';
+import { route } from '@/lib/apiRoute';
+import { SuccessSchema } from '@/lib/entitySchemas';
 
-interface RouteParams { params: Promise<{ id: string; attId: string }> }
-
-export async function DELETE(_request: NextRequest, { params }: RouteParams) {
-  try {
-    const root = await getUserDataDir();
-    const { id, attId } = await params;
-    await deleteAttachment(id, attId, root);
-    return NextResponse.json({ success: true });
-  } catch (err) {
-    return errorResponse(err);
-  }
-}
+// Cookie only: deletes the file permanently, irreversible.
+export const DELETE = route({
+  access: 'cookie',
+  summary: 'Delete an attachment permanently',
+  params: z.object({ id: z.string(), attId: z.string() }),
+  responses: { 200: SuccessSchema },
+}, async ({ session, params, reply }) => {
+  await deleteAttachment(params.id, params.attId, session.root);
+  return reply(200, { success: true });
+});

@@ -44,7 +44,7 @@ async function throwUnauthenticated(): Promise<never> {
   throw new NoUsersConfiguredError();
 }
 
-/** Cookie-only session. Pages, server actions and excluded API routes use this. */
+/** Cookie-only session. Pages, server actions and `access: 'cookie'` API routes use this. */
 export async function getUserSession(): Promise<{ root: string; username: string }> {
   const username = await getSessionUsername();
   if (username !== null) {
@@ -61,9 +61,9 @@ export interface ApiSession {
 }
 
 /**
- * Session for the API-key surface: cookie OR `Bearer` key. Opt-in — only the
- * handlers of the operations in API_KEY_OPERATIONS call it (enforced by
- * lib/apiSurface.test.ts); everything else stays cookie-only via getUserSession.
+ * Session for the API-key surface: cookie OR `Bearer` key. Opt-in — route()
+ * (lib/apiRoute.ts) calls it only for `access: 'key'`, pinned by
+ * lib/apiContract.test.ts; everything else stays cookie-only via getUserSession.
  */
 export async function getApiSession(): Promise<ApiSession> {
   if (await isAuthEnabled()) {

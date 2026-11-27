@@ -166,8 +166,10 @@ These are minimums, not ceilings. Raise them when the impact warrants it.
   visual role's identical class list in two places → **Minor**
 - A layout change secured only by `toBeVisible`/`toHaveCount` → **Medium**
 - An existing export left without callers by this diff → **Minor**
-- API docs that no longer match the behaviour of an API-key operation (spec, `.describe()`, the
-  `notizen-api` skill) — an external model then works from wrong docs → **High**
+- API docs that no longer match the behaviour of an API-key operation (`route()` `summary`/`description`,
+  `.describe()`, `info.description`, the `notizen-api` skill) — an external model then works from wrong docs → **High**
+- A breach of the review rule in `architecture` › `routes.md` § API contract (route method outside
+  `route()`/`rawRoute()` and the like) — the response escapes validation and the spec → **High**
 
 ## Fix Order
 

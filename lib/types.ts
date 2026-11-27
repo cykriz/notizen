@@ -5,29 +5,23 @@
 // A DOM reference here fails `bun run typecheck` (the worker project), which is
 // exactly how `SpeechSynthesisVoice` used to sit here unnoticed. DOM-typed
 // shapes belong in a leaf module the SW cannot reach — see lib/ttsTypes.ts.
-export interface NoteSummary {
-  id: string;
-  slug: string;
-  title: string;
-  createdAt: string;
-  updatedAt: string;
-  attachmentCount: number;
-  tags: string[];
-  pinned: boolean;
-}
+// The entity types below are `z.infer` of the strict server schemas: those imports
+// are type-only (`import type`), so zod's typings join the worker's type program
+// but no zod code reaches the service worker bundle. lib/entitySchemas.ts is a
+// leaf and never imports this file at runtime.
+import type { z } from 'zod';
+import type {
+  ApiAttachmentSchema,
+  ApiNoteSchema,
+  ApiNoteSummarySchema,
+  ApiTodoSchema,
+  ApiTrashResponseSchema,
+  ApiUserSettingsSchema,
+} from './entitySchemas';
 
-export interface Attachment {
-  id: string;
-  originalName: string;
-  mimeType: string;
-  size: number;
-  relativePath: string;
-}
-
-export interface Note extends NoteSummary {
-  content: string;
-  attachments: Attachment[];
-}
+export type NoteSummary = z.infer<typeof ApiNoteSummarySchema>;
+export type Attachment = z.infer<typeof ApiAttachmentSchema>;
+export type Note = z.infer<typeof ApiNoteSchema>;
 
 export type PreviewMode = 'edit' | 'preview';
 
@@ -84,32 +78,16 @@ export interface TodoColumnMeta {
   limit?: number;
 }
 
-export interface Todo {
-  id: string;
-  title: string;
-  description?: string;
-  dueDate?: string;
-  linkedNoteIds?: string[];
-  quadrant: TodoQuadrant;
-  completed: boolean;
-  createdAt: string;
-  updatedAt: string;
-  // Manual rank inside "Eingang", fractional so one drag is one write. Only the Eingang
-  // bucket reads it; a row without one ranks by createdAt (see lib/todoOrder.ts), which is
-  // why introducing the field needed no backfill.
-  order?: number;
-  // ISO timestamp set when the todo is moved to the trash (soft-delete flag).
-  // listTodos/getTodo hide entries carrying it, so it never reaches the active client cache.
-  trashedAt?: string;
-}
+// `trashedAt` is the stored soft-delete flag (set when the todo moves to the trash).
+// listTodos/getTodo hide entries carrying it, so it never reaches an API response
+// outside /api/trash or the active client cache.
+export type Todo = z.infer<typeof ApiTodoSchema> & { trashedAt?: string };
 
 // Items in the trash always carry a trashedAt timestamp (used for display + auto-purge).
 export type TrashedNote = NoteSummary & { trashedAt: string };
 export type TrashedTodo = Todo & { trashedAt: string };
 
-export interface UserSettings {
-  retentionDays: number;
-}
+export type UserSettings = z.infer<typeof ApiUserSettingsSchema>;
 
 // What the service worker still lacks after a precache check + repair pass.
 // Shared by worker/swPrecache.ts and lib/ensurePrecache.ts so the page can log
@@ -121,11 +99,7 @@ export interface PrecacheReport {
   missingStatic: number;
 }
 
-export interface TrashResponse {
-  retentionDays: number;
-  notes: TrashedNote[];
-  todos: TrashedTodo[];
-}
+export type TrashResponse = z.infer<typeof ApiTrashResponseSchema>;
 
 // How a request authenticated: the session cookie (the app itself) or the API key
 // (external clients such as Claude). See lib/requestAuth.ts and AUTH_VIA.
@@ -134,12 +108,4 @@ export type AuthVia = 'cookie' | 'apiKey';
 export interface AuthIdentity {
   username: string;
   via: AuthVia;
-}
-
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-
-export interface ApiOperation {
-  method: HttpMethod;
-  // OpenAPI-style template: `{id}` matches exactly one non-empty path segment.
-  path: string;
 }

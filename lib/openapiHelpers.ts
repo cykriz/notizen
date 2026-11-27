@@ -1,19 +1,11 @@
 import { z } from 'zod';
+import type { RawContent, RouteContract } from './apiRoute';
+import { ErrorSchema } from './entitySchemas';
 
-// Small builders for the OpenAPI 3.1 document (lib/openapi.ts). Bodies come from
-// the same zod schemas the routes validate with, so the spec cannot drift.
+// Turns one route() contract (lib/apiRoute.ts) into an OpenAPI 3.1 operation. Every
+// schema is the one the route validates with, so the spec cannot drift.
 
 export type JsonSchema = Record<string, unknown>;
-
-export interface OperationDoc {
-  summary: string;
-  description?: string;
-  parameters?: JsonSchema[];
-  requestBody?: JsonSchema;
-  responses: Record<string, JsonSchema>;
-}
-
-export type PathDocs = Record<string, Partial<Record<'get' | 'post' | 'put' | 'patch' | 'delete', OperationDoc>>>;
 
 /** zod → JSON Schema. A z.preprocess (e.g. the quadrant alias) renders as its output type. */
 export function toSchema(schema: z.ZodType): JsonSchema {
@@ -32,34 +24,82 @@ export function toSchema(schema: z.ZodType): JsonSchema {
   return rest;
 }
 
-export function jsonBody(schema: z.ZodType): JsonSchema {
-  return { required: true, content: { 'application/json': { schema: toSchema(schema) } } };
-}
+const STATUS_TEXT: Record<number, string> = { 200: 'OK', 201: 'Created', 404: 'Not found', 409: 'Conflict' };
 
-export function jsonResponse(description: string, schema?: z.ZodType): JsonSchema {
-  return schema === undefined
-    ? { description }
-    : { description, content: { 'application/json': { schema: toSchema(schema) } } };
-}
-
-/** One `in: path` parameter per `{name}` segment of the template. */
-export function pathParams(path: string): JsonSchema[] {
-  return [...path.matchAll(/\{(\w+)\}/g)].map(([, name]) => ({
+function parameters(where: 'path' | 'query' | 'header', schema: z.ZodObject | undefined): JsonSchema[] {
+  return Object.entries(schema?.shape ?? {}).map(([name, field]) => ({
     name,
-    in: 'path',
-    required: true,
-    schema: { type: 'string' },
+    in: where,
+    required: where === 'path' || !(field as z.ZodType).safeParse(undefined).success,
+    schema: toSchema(field as z.ZodType),
   }));
 }
 
-export const ERROR_RESPONSES: Record<string, JsonSchema> = {
-  400: { description: 'Invalid input — body is `{ error }`' },
-  401: { description: 'Missing or invalid key' },
-  404: { description: 'Not found or outside the tag scope' },
-};
+function response(status: number, value: z.ZodType | RawContent): JsonSchema {
+  if (value instanceof z.ZodType) {
+    return { description: STATUS_TEXT[status] ?? String(status), content: { 'application/json': { schema: toSchema(value) } } };
+  }
 
-// Todos are not tag-scoped, so their 404 only ever means "not found".
-export const TODO_ERROR_RESPONSES: Record<string, JsonSchema> = {
-  ...ERROR_RESPONSES,
-  404: { description: 'Not found' },
-};
+  return value.contentType === undefined
+    ? { description: value.description }
+    : { description: value.description, content: { [value.contentType]: { schema: { type: 'string', format: 'binary' } } } };
+}
+
+function requestBody(contract: RouteContract): JsonSchema | undefined {
+  if (contract.body !== undefined) {
+    return { required: true, content: { 'application/json': { schema: toSchema(contract.body) } } };
+  }
+
+  return contract.form === undefined
+    ? undefined
+    : { required: true, content: { 'multipart/form-data': { schema: toSchema(contract.form) } } };
+}
+
+// Path, query and header values always arrive as strings, and path params are always
+// present: an input that accepts any string (and, for query/headers, absence) can
+// never answer 400.
+function canReject(schema: z.ZodObject | undefined, alwaysPresent: boolean): boolean {
+  if (schema === undefined) {
+    return false;
+  }
+
+  const anyStrings = Object.fromEntries(Object.keys(schema.shape).map((k) => [k, 'x']));
+  return !schema.safeParse(anyStrings).success || (!alwaysPresent && !schema.safeParse({}).success);
+}
+
+/**
+ * The errors route() itself produces: 401 always, 400 when an input can fail
+ * validation, 404 when it runs the note scope check. Any other 404 is declared by the
+ * route in its own `responses`.
+ */
+function standardErrors(contract: RouteContract): Record<number, JsonSchema> {
+  const error = (description: string) => ({ description, content: { 'application/json': { schema: toSchema(ErrorSchema) } } });
+  const errors: Record<number, JsonSchema> = { 401: error('Missing or invalid key') };
+  if (contract.body !== undefined || contract.form !== undefined || canReject(contract.params, true) || canReject(contract.query, false) || canReject(contract.headers, false)) {
+    errors[400] = error('Invalid input');
+  }
+
+  if (contract.scopedNote !== undefined) {
+    errors[404] = error('Not found or outside the tag scope');
+  }
+
+  return errors;
+}
+
+export function operationDoc(contract: RouteContract): JsonSchema {
+  const params = [
+    ...parameters('path', contract.params),
+    ...parameters('query', contract.query),
+    ...parameters('header', contract.headers),
+  ];
+  const body = requestBody(contract);
+  const declared = Object.fromEntries(Object.entries(contract.responses).map(([s, v]) => [s, response(Number(s), v)]));
+  return {
+    summary: contract.summary,
+    ...(contract.description !== undefined && { description: contract.description }),
+    ...(params.length > 0 && { parameters: params }),
+    ...(body !== undefined && { requestBody: body }),
+    // Standard errors last: the scope 404 must not be replaced by a route's plain 404.
+    responses: { ...declared, ...standardErrors(contract) },
+  };
+}

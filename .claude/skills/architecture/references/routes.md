@@ -37,20 +37,23 @@ A valid share token grants read access to the shared note AND every attachment o
 
 ## API contract (API key + OpenAPI)
 
-The API key (`Authorization: Bearer`) reaches exactly `API_KEY_OPERATIONS` in `lib/apiKeyConstants.ts`; every other route method is listed in `API_KEY_EXCLUDED_OPERATIONS` with a reason. Access is **opt-in per handler**: key routes take their session from `getApiSession` (`lib/auth.ts`) or the `{id}` helpers in `lib/apiSession.ts`; everything else uses the cookie-only `getUserSession`. `lib/apiSurface.test.ts` keeps route files, both lists and the spec in step.
+Every route method is declared through `route()` (`lib/apiRoute.ts`, `rawRoute()` for the binary download) — the single source of its contract. `access` is required: `'key'` (cookie **or** API key, via `getApiSession`), `'cookie'` (the app only, via `getUserSession`), `'public'` (health). The wrapper authenticates first, parses `params`, runs the note scope check (`scopedNote`), then parses `query`/`headers`/`body`/`form` (400), and checks every reply against `responses` — at compile time (`reply(status, body)` is typed by the declared map) and at run time (a valid reply goes out with its original body, unchanged; a mismatch answers 500 and logs). Thrown errors go through `errorResponse`. The contract hangs on the handler under a symbol; no extra exports.
 
-- `lib/apiSchemas.ts` — request bodies of the key routes (routes and spec import them) plus the derived 409 shapes `NoteConflictSchema` / `TodoConflictSchema`
+- `lib/apiRoute.ts` — `route`, `rawRoute` (responses as `RawContent`), `getContract`. Tests: `lib/apiRoute.test.ts` (runtime + `@ts-expect-error` compile controls)
+- `lib/apiManifest.ts` — `API_ROUTES`: path template → route module namespace, read lazily by the spec
+- `lib/apiContract.test.ts` — imports every `app/api/**/route.ts`; checks contracts, manifest vs. files, `KEY_OPERATIONS`/`PUBLIC_OPERATIONS` (hand-written, so widening the key takes a second edit there), `scopedNote` on every key op under a note id, spec == key ops — each with a negative control
+- `lib/entitySchemas.ts` — strict (`z.strictObject`) response shapes, incl. `ErrorSchema`, `SuccessSchema`, the 409 shapes `NoteConflictSchema` / `TodoConflictSchema` and `NoteSearchHitSchema`; `lib/types.ts` derives the entity types from them, `lib/schemas.ts` the tolerant client readers
+- `lib/apiSchemas.ts` — request inputs of the routes: bodies, `NoteSearchQuerySchema`, `ExpectedVersionHeaders`, `TrashTypeSchema` (the `[type]` enum of the three trash routes)
 - `lib/apiScope.ts` — tag scope, pure: `getApiTagScope`, `isNoteInScope` (the only scope predicate; empty scope = nothing), `filterNotesForCtx`, `scopeNoteInput` (normalizes key-written tags, adds the scope tag, rejects a key POST with `id`)
-- `lib/apiSession.ts` — `getNoteSession` / `getTrashedNoteSession`: the only source of `root` for `{id}` note routes, so for a key request the scope check runs before `checkConflict` (whose 409 carries the full note). Out of scope and not found are the same 404. Cookie requests take the old path unchanged
-- `lib/openapi.ts` (+ `openapiNotes.ts`, `openapiTodos.ts`, `openapiHelpers.ts`) — the document; `info.description` names the active scope
-- `lib/apiSurface.ts` — `compareApiSurface`, pure; the test reads `app/api/**/route.ts` as text
+- `lib/apiSession.ts` — `scopeNoteSession` / `scopeTrashedNoteSession`: the scope check `route()` runs for `scopedNote`, before the body is read and before `findConflict` (whose 409 carries the full note). Out of scope and not found are the same 404. Cookie sessions pass unchanged
+- `lib/openapi.ts` (+ `openapiHelpers.ts`) — builds the document from the manifest: operations with `access: 'key'`, parameters/bodies/responses from the contract schemas, plus the wrapper's standard 400/401 and the scope 404 (`scopedNote`); other 404s are declared in the route's `responses`; `info.description` names the active scope
 - `lib/noteSearch.ts` (+ `noteSearchConstants.ts`) — `searchNotes`, exact substring search with snippet; deliberately separate from the palette's fuzzy `rankByQuery`
 
 **Review rule — a diff touching the files above or `app/api/**` must keep the contract true:**
-- A zod schema inline in the `route.ts` of an operation in `API_KEY_OPERATIONS` is a finding — the spec cannot see it. Excluded routes (e.g. settings) may stay inline
-- `summary`, `.describe()` texts and `info.description` must match the changed behaviour (fields, status codes, scope rules)
+- A route method not declared through `route()`/`rawRoute()`, or one that reads input (`request.json()`, search params, headers) around its contract instead of declaring it, is a finding — the spec cannot see it
+- `rawRoute` is only for binary responses; a JSON reply through it escapes validation
+- `summary`, `description`, `.describe()` texts and `info.description` must match the changed behaviour (fields, status codes, scope rules)
 - A changed workflow (conflict handling, scope, required fields) must be carried into the `notizen-api` skill and README › Authentication
-- Every `API_KEY_EXCLUDED_OPERATIONS` entry needs a real `reason`
 - Severity: `.claude/review/checks.md` § "Severity Floors" (stale API docs for key operations)
 
 ## Server Actions

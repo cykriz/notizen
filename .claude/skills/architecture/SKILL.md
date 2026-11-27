@@ -11,7 +11,7 @@ path class.
 
 | changed path | load |
 |---|---|
-| `lib/apiSchemas.ts`, `lib/apiScope.ts`, `lib/apiSession.ts`, `lib/apiKeyConstants.ts`, `lib/apiSurface*.ts`, `lib/noteSearch*.ts`, `lib/openapi*.ts` | `.claude/skills/architecture/references/routes.md` (API contract) |
+| `lib/apiRoute*.ts`, `lib/apiManifest.ts`, `lib/apiContract.test.ts`, `lib/entitySchemas.ts`, `lib/apiSchemas.ts`, `lib/apiScope.ts`, `lib/apiSession.ts`, `lib/apiKeyConstants.ts`, `lib/noteSearch*.ts`, `lib/openapi*.ts` | `.claude/skills/architecture/references/routes.md` (API contract) |
 | `lib/**`, `worker/**` | `.claude/skills/architecture/references/core.md` |
 | `components/**`, `hooks/**`, client components under `app/(app)/**` | `.claude/skills/architecture/references/ui.md` |
 | `app/api/**`, `app/share/**`, `*Actions.ts` | `.claude/skills/architecture/references/routes.md` |

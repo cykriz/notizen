@@ -1,38 +1,28 @@
-import { type NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { getApiSession } from '@/lib/auth';
-import { getTrashedNoteSession } from '@/lib/apiSession';
-import { errorResponse, invalidTrashTypeResponse, isTrashItemType } from '@/lib/apiHelpers';
+import { z } from 'zod';
+import { route } from '@/lib/apiRoute';
+import { SuccessSchema } from '@/lib/entitySchemas';
 import { SYNC_ENTITY } from '@/lib/constants';
 import { restoreNoteFromTrash } from '@/lib/fsTrash';
 import { restoreTodo } from '@/lib/fsTodos';
+import { TrashTypeSchema } from '@/lib/apiSchemas';
 
-interface RouteParams {
-  params: Promise<{ type: string; id: string }>;
-}
-
-// POST: restore a single trashed item back to the active list.
-export async function POST(_request: NextRequest, { params }: RouteParams) {
-  try {
-    const { type, id } = await params;
-    if (!isTrashItemType(type)) {
-      return invalidTrashTypeResponse();
-    }
-
-    // Branch first: for a note, getTrashedNoteSession is the only source of `root`,
-    // so a key request is scope-checked before the restore runs.
-    if (type === SYNC_ENTITY.NOTE) {
-      const { root } = await getTrashedNoteSession(id);
-      await restoreNoteFromTrash(id, root);
-      revalidatePath('/notes');
-    } else {
-      const { root } = await getApiSession();
-      await restoreTodo(id, root);
-      revalidatePath('/todos');
-    }
-
-    return NextResponse.json({ success: true });
-  } catch (err) {
-    return errorResponse(err);
+// A trashed note is scope-checked (key requests) before the restore runs; a todo is not scoped.
+export const POST = route({
+  access: 'key',
+  scopedNote: { trashed: true, id: (p) => (p.type === SYNC_ENTITY.NOTE ? p.id : null) },
+  summary: 'Restore a trashed note or todo; type is "note" or "todo"',
+  description: 'For type=todo a 404 only means the todo is not in the trash; todos are not tag-scoped.',
+  params: z.object({ type: TrashTypeSchema, id: z.string() }),
+  responses: { 200: SuccessSchema },
+}, async ({ session, params, reply }) => {
+  if (params.type === SYNC_ENTITY.NOTE) {
+    await restoreNoteFromTrash(params.id, session.root);
+    revalidatePath('/notes');
+  } else {
+    await restoreTodo(params.id, session.root);
+    revalidatePath('/todos');
   }
-}
+
+  return reply(200, { success: true });
+});

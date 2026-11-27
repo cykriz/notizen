@@ -212,9 +212,11 @@ Markdown content here...
 The API describes itself: **`GET /api/openapi.json`** returns an OpenAPI 3.1 document of
 every endpoint an API key may use — notes, full-text search, attachments (upload and
 download), todos, the trash list and restore. It is generated from the same zod schemas the
-routes validate with (`lib/apiSchemas.ts`, `lib/openapi*.ts`), so it cannot drift;
-`lib/apiSurface.test.ts` fails when a route is added without deciding whether the key may use
-it. Read the spec instead of a hand-written list here.
+routes validate with: every handler is declared through `route()` (`lib/apiRoute.ts`), whose
+contract drives session choice, input validation, typed and runtime-checked responses and the
+spec at once (`lib/openapi.ts`). `lib/apiContract.test.ts` fails when a route lacks a contract
+or the key's reach changes without the hand-written list in that test changing too. Read the
+spec instead of a hand-written list here.
 
 Cookie-only endpoints (the app itself; not reachable with an API key):
 
@@ -243,8 +245,8 @@ Every API route requires a credential, except `POST /api/health`. Unauthenticate
 return `401`.
 
 - **Session cookie** — the app's own login; reaches every route.
-- **API key** — for external clients such as Claude. Opt-in per handler: only the endpoints
-  in `/api/openapi.json` accept it; pages, server actions, settings and permanent deletes
+- **API key** — for external clients such as Claude. Opt-in per handler (`access: 'key'` in
+  its `route()` contract): only the endpoints in `/api/openapi.json` accept it; pages, server actions, settings and permanent deletes
   stay cookie-only. Send it as a header, never as a query parameter (reverse proxies log
   URLs):
 
@@ -255,9 +257,18 @@ return `401`.
   A `Bearer` header always decides on its own — a valid cookie does not rescue a wrong key.
 
 **Tag scope.** The key sees only notes with a tag on or under `NOTIZEN_API_TAG_SCOPE`
-(default `corpus`); everything else answers `404`, including in the trash. Notes written
-with the key without such a tag get the scope tag added. Todos are not scoped. An empty
-scope gives the key no note access at all.
+(`docker-compose.yml` defaults it to `corpus`); everything else answers `404`, including in
+the trash. Notes written with the key without such a tag get the scope tag added. Todos are
+not scoped. An empty scope gives the key no note access at all — the app itself has no
+default, so outside Docker (e.g. `bun --bun next dev`) set it yourself, or key writes answer
+`400 No API tag scope configured`:
+
+```
+export NOTIZEN_API_KEY=<at least 32 characters>
+export NOTIZEN_API_USER=<username>
+export NOTIZEN_API_TAG_SCOPE=corpus
+bun --bun next dev
+```
 
 **Setup on the NAS.** Generate a key once:
 

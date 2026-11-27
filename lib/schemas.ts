@@ -1,49 +1,33 @@
 import { z } from 'zod/v4';
-import { QUADRANT_KEYS } from './constants';
+import {
+  ApiAttachmentSchema,
+  ApiNoteSchema,
+  ApiNoteSummarySchema,
+  ApiTodoSchema,
+  trashedAt,
+} from './entitySchemas';
 import { toUsableQuadrant } from './quadrantAlias';
 import type { NoteSummary, Todo } from './types';
 
-// Stored quadrant values, derived from QUADRANT (single source of truth in lib/constants.ts).
-const TodoQuadrantSchema = z.enum(QUADRANT_KEYS);
+// The CLIENT side: tolerant readers of what the cache and the server hand us,
+// derived from the strict server shapes in lib/entitySchemas.ts. z.object (not
+// strictObject) strips unknown keys instead of rejecting the row — the cache holds
+// data written by older builds.
 
-const AttachmentSchema = z.object({
-  id: z.string(),
-  originalName: z.string(),
-  mimeType: z.string(),
-  size: z.number(),
-  relativePath: z.string(),
-});
+const AttachmentSchema = z.object(ApiAttachmentSchema.shape);
 
-export const NoteSummarySchema = z.object({
-  id: z.string(),
-  slug: z.string(),
-  title: z.string(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-  attachmentCount: z.number(),
-  tags: z.array(z.string()),
-  pinned: z.boolean(),
-});
+export const NoteSummarySchema = z.object(ApiNoteSummarySchema.shape);
 
 const NoteSchema = NoteSummarySchema.extend({
-  content: z.string(),
+  content: ApiNoteSchema.shape.content,
   attachments: z.array(AttachmentSchema),
 });
 
 const TodoSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  description: z.string().optional(),
-  dueDate: z.string().optional(),
-  linkedNoteIds: z.array(z.string()).optional(),
-  quadrant: TodoQuadrantSchema,
-  // z.object STRIPS unknown keys: without this line the manual rank would vanish from
-  // every cached row and every adopted response. .catch keeps a malformed value from
-  // discarding the WHOLE row — the same rescue toUsableQuadrant makes one line up.
+  ...ApiTodoSchema.shape,
+  // .catch keeps a malformed value from discarding the WHOLE row — the same rescue
+  // toUsableQuadrant makes for the quadrant.
   order: z.number().optional().catch(undefined),
-  completed: z.boolean(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
 });
 
 export const NoteResponseSchema = NoteSchema;
@@ -56,14 +40,11 @@ export const TodoResponseSchema = TodoSchema;
 // --- Trash ---
 // The /api/trash response is fetched directly by TrashView (not through the
 // active-list merge), so it needs its own schema carrying `trashedAt`.
-const TrashedNoteSchema = NoteSummarySchema.extend({ trashedAt: z.string() });
-const TrashedTodoSchema = TodoSchema.extend({ trashedAt: z.string() });
 export const TrashResponseSchema = z.object({
   retentionDays: z.number(),
-  notes: z.array(TrashedNoteSchema),
-  todos: z.array(TrashedTodoSchema),
+  notes: z.array(NoteSummarySchema.extend(trashedAt)),
+  todos: z.array(TodoSchema.extend(trashedAt)),
 });
-export const UserSettingsSchema = z.object({ retentionDays: z.number() });
 
 // --- Row-wise parsing ---
 //

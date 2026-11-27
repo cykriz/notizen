@@ -13,6 +13,7 @@ import {
   listTrashedTodos,
   purgeExpiredTodos,
 } from './fsTodos';
+import { ApiTodoSchema } from './entitySchemas';
 
 describe('fsTodos', () => {
   const originalRoot = process.env.NOTES_ROOT;
@@ -108,6 +109,26 @@ describe('fsTodos', () => {
 
     expect(updated.description).toBeUndefined();
     expect(Object.hasOwn(updated, 'description')).toBe(false);
+  });
+
+  test('readTodos — drops unknown keys and a malformed order, so the strict reply check passes', async () => {
+    const strayRoot = path.join(testRoot, 'stray');
+    await fs.mkdir(strayRoot, { recursive: true });
+    const row = {
+      id: 'stray-1',
+      title: 'Hand edited',
+      quadrant: 'inbox' as const,
+      completed: false,
+      createdAt: '2026-08-01T08:00:00.000Z',
+      updatedAt: '2026-08-01T08:00:00.000Z',
+    };
+    await fs.writeFile(path.join(strayRoot, 'todos.json'), JSON.stringify([{ ...row, legacy: 1, order: 'x' }]), 'utf-8');
+
+    const [read] = await listTodos(strayRoot);
+    expect(read).toEqual(row);
+    expect(ApiTodoSchema.safeParse(read).success).toBe(true);
+    // Negative control: the raw row is exactly what the strict schema rejects.
+    expect(ApiTodoSchema.safeParse({ ...row, legacy: 1 }).success).toBe(false);
   });
 
   test('readTodos — normalises a legacy delegate row and persists the fix', async () => {

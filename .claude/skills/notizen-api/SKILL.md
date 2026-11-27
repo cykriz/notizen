@@ -5,8 +5,10 @@ description: Read and write the user's notes and todos in the Notizen app over i
 
 # Notizen API
 
-Talk to the app with `curl`. The environment provides `$NOTIZEN_URL` (base URL, no trailing
-slash) and `$NOTIZEN_API_KEY`. Never print the key.
+Talk to the app with `curl` in a shell — **never through a browser or browser tool**
+(no page scripts, no `fetch` in a tab, no navigation), even when a request fails. If the shell
+cannot reach the app, stop and tell the user. The environment provides `$NOTIZEN_URL` (base
+URL, no trailing slash) and `$NOTIZEN_API_KEY`. Never print the key.
 
 ```bash
 api() { curl -sS -H "Authorization: Bearer $NOTIZEN_API_KEY" "$@"; }
