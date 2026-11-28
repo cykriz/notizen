@@ -5,6 +5,7 @@ import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
+import { useData } from './dataContext';
 import { NAV_TABS, isTabActive } from './navTabs';
 import { paletteStore } from './paletteStore';
 
@@ -47,8 +48,14 @@ export function MobileBottomNav() {
   const pathname = usePathname();
   const router = useRouter();
   const { toggleSidebar } = useSidebar();
+  const { refreshFromServer } = useData();
 
   function handleTap(href: string, isActive: boolean) {
+    // Every tap pulls, the active tab too: the (app) layout persists across client
+    // navigation, so another device's edits would otherwise wait for the sync button.
+    // Never awaited — the result only matters to the button's own error icon.
+    void refreshFromServer();
+
     if (isActive) {
       toggleSidebar();
     } else {

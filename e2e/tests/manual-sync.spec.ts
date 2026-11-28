@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { createNote, deleteAllNotes, deleteAllTodos, noteIdFromUrl } from './helpers';
+import { apiCreate, createNote, deleteAllNotes, deleteAllTodos, noteIdFromUrl } from './helpers';
 import { QUADRANT } from '../../lib/constants';
 import { DRAFT_PREFIX } from '../../lib/localCache';
 import {
@@ -36,12 +36,8 @@ async function waitForDraftCleared(page: Page, noteId: string): Promise<void> {
   }).toPass({ timeout: 10_000 });
 }
 
-async function createTodo(page: Page, title: string): Promise<string> {
-  const res = await page.request.post('/api/todos', {
-    data: { title, quadrant: QUADRANT.INBOX },
-  });
-  expect(res.ok()).toBe(true);
-  return ((await res.json()) as { id: string }).id;
+function createTodo(page: Page, title: string): Promise<string> {
+  return apiCreate(page, '/api/todos', { title, quadrant: QUADRANT.INBOX });
 }
 
 test.describe('Manual sync', () => {

@@ -1,7 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { noteCreateLabel } from '../../lib/paletteConstants';
 import { tagCreateLabel } from '../../lib/tagConstants';
-import { NOTES_EMPTY_STATE, PHONE_VIEWPORT, deleteAllNotes, watchForHydrationErrors } from './helpers';
+import { NOTES_EMPTY_STATE, PHONE_VIEWPORT, deleteAllNotes, waitForAppHydrated, watchForHydrationErrors } from './helpers';
 import { currentLabel } from './tagLocators';
 import { boxOf } from './geometry';
 
@@ -104,19 +104,6 @@ async function apiCreateNote(
     const put = await page.request.put(`/api/notes/${created.id}`, { data: { pinned: true } });
     expect(put.ok(), `PUT pinned failed for ${note.title}`).toBe(true);
   }
-}
-
-/**
- * Waits until the layout's mount effects have run — a barrier, not a retry.
- *
- * `useVisualViewportHeight` sets `--app-h` inline on <html> from a mount effect, and
- * `ViewportEffects` sits in the same layout pass as `CommandPaletteClient`. React flushes a pass's
- * passive effects in one task, so seeing the style from the outside means every layout effect ran —
- * including the one that binds Mod+P. What it does NOT wait for is the palette's lazy chunk, which
- * is exactly the gap the shortcut has to survive.
- */
-async function waitForAppHydrated(page: Page): Promise<void> {
-  await expect(page.locator('html')).toHaveAttribute('style', /--app-h/);
 }
 
 /** One press, no retry: swallowing the first Mod+P is the bug, not a condition to work around. */

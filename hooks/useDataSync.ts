@@ -5,6 +5,7 @@ import { getPendingCount } from '@/lib/syncQueue';
 import { FAILED_SYNC_KEY } from '@/lib/failedSyncQueue';
 import { SYNC_RETRY_INTERVAL_MS, SYNC_RETRY_MAX_INTERVAL_MS } from '@/lib/constants';
 import { useFailedSyncActions } from '@/hooks/useFailedSyncActions';
+import { useForegroundPull } from '@/hooks/useForegroundPull';
 import { useServerPull } from '@/hooks/useServerPull';
 import { useSyncDrain } from '@/hooks/useSyncDrain';
 
@@ -31,6 +32,7 @@ export function useDataSync({ isOnline, isOnlineRef, setNotes, setTodos }: UseDa
   const [failedSyncVersion, setFailedSyncVersion] = useState(0);
 
   const { refreshFromServer, pulledNoteIds } = useServerPull({ isOnlineRef, setNotes, setTodos });
+  useForegroundPull(isOnline, refreshFromServer);
 
   // Persists across effect re-runs so backoff isn't reset when hasPendingSync toggles.
   const delayRef = useRef(SYNC_RETRY_INTERVAL_MS);

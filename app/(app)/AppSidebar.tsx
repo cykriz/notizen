@@ -36,7 +36,7 @@ interface AppSidebarProps {
 }
 
 export function AppSidebar({ authEnabled, apiTagScope }: AppSidebarProps) {
-  const { notes, todos } = useData();
+  const { notes, todos, refreshFromServer } = useData();
   const { isMobile } = useSidebar();
   const finePointer = useFinePointer();
   const pathname = usePathname();
@@ -129,7 +129,7 @@ export function AppSidebar({ authEnabled, apiTagScope }: AppSidebarProps) {
 
   return (
     <Sidebar variant="floating">
-      <AppSidebarHeader authEnabled={authEnabled} pathname={pathname} />
+      <AppSidebarHeader authEnabled={authEnabled} pathname={pathname} onTabClick={refreshFromServer} />
 
       <div
         ref={setSwipeEl}

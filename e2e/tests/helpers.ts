@@ -159,3 +159,24 @@ export async function deleteAllNotes(page: Page): Promise<void> {
   );
   await clearLocalState(page);
 }
+
+/**
+ * Waits until the layout's mount effects have run — a barrier, not a retry.
+ *
+ * `useVisualViewportHeight` sets `--app-h` inline on <html> from a mount effect, and
+ * `ViewportEffects` sits in the same layout pass as `CommandPaletteClient` and the nav tabs. React
+ * flushes a pass's passive effects in one task, so seeing the style from the outside means every
+ * layout effect ran — including the one that binds Mod+P. What it does NOT wait for is the
+ * palette's lazy chunk, which is exactly the gap the shortcut has to survive.
+ */
+export async function waitForAppHydrated(page: Page): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('style', /--app-h/);
+}
+
+/** "Another device" creates an entity: page.request reaches the server directly and leaves
+ *  this tab's React state and localStorage alone. Returns the new id. */
+export async function apiCreate(page: Page, path: string, data: Record<string, unknown>): Promise<string> {
+  const res = await page.request.post(path, { data });
+  expect(res.ok(), `POST ${path} failed: ${res.status().toString()}`).toBe(true);
+  return ((await res.json()) as { id: string }).id;
+}

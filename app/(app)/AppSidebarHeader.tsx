@@ -7,9 +7,15 @@ import { NAV_TABS, isTabActive } from './navTabs';
 interface AppSidebarHeaderProps {
   authEnabled: boolean;
   pathname: string;
+  /**
+   * Pulls the server state. The (app) layout persists across client navigation,
+   * so without this another device's edits only show up after the sync button.
+   * Fires on every tab tap — including the active one — and is never awaited.
+   */
+  onTabClick: () => Promise<unknown>;
 }
 
-export function AppSidebarHeader({ authEnabled, pathname }: AppSidebarHeaderProps) {
+export function AppSidebarHeader({ authEnabled, pathname, onTabClick }: AppSidebarHeaderProps) {
   return (
     <SidebarHeader className="gap-3">
       <div className="flex items-center gap-3">
@@ -17,7 +23,12 @@ export function AppSidebarHeader({ authEnabled, pathname }: AppSidebarHeaderProp
           {NAV_TABS.map((tab) => (
             <SidebarMenuItem key={tab.href}>
               <SidebarMenuButton asChild isActive={isTabActive(tab.href, pathname)} size="sm">
-                <Link href={tab.href}>
+                <Link
+                  href={tab.href}
+                  onClick={() => {
+                    void onTabClick();
+                  }}
+                >
                   <tab.icon />
                   <span>{tab.label}</span>
                 </Link>

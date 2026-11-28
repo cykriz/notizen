@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { type CoalescedRunner, coalesceRuns } from '@/lib/coalesceRuns';
 import type { NoteSummary, Todo } from '@/lib/types';
 import { parseNoteSummaryRowsStrict, parseTodoRowsStrict } from '@/lib/schemas';
 import { readJson } from '@/lib/offlineWrite';
@@ -30,7 +31,7 @@ export function useServerPull({ isOnlineRef, setNotes, setTodos }: UseServerPull
    * Silence was the bug: every failure below used to be a bare `return`, so a
    * click that fetched nothing looked exactly like a successful one.
    */
-  const refreshFromServer = useCallback(async (): Promise<boolean> => {
+  const pullOnce = useCallback(async (): Promise<boolean> => {
     if (!isOnlineRef.current) {
       return false;
     }
@@ -106,6 +107,17 @@ export function useServerPull({ isOnlineRef, setNotes, setTodos }: UseServerPull
       return false;
     }
   }, [isOnlineRef, setNotes, setTodos]);
+
+  // Tab taps, the sync button, restore and failed-sync pushes all land here; two
+  // concurrent pulls would race each other's merge. Coalesced, never joined: a
+  // caller that just wrote must get a pull that started after its write.
+  // One runner per mount, built on first use so render never touches it.
+  // pullOnce's deps are a ref and two state setters, so it is stable for the mount.
+  const runnerRef = useRef<CoalescedRunner<boolean> | null>(null);
+  const refreshFromServer = useCallback(() => {
+    runnerRef.current ??= coalesceRuns(pullOnce);
+    return runnerRef.current.run();
+  }, [pullOnce]);
 
   return { refreshFromServer, pulledNoteIds };
 }

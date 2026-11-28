@@ -1,6 +1,7 @@
 'use client';
 
 import type { UserShareRecord } from '@/lib/shareTypes';
+import { coalesceRuns } from '@/lib/coalesceRuns';
 import { listSharedNotesAction } from './shareActions';
 
 type Snapshot = UserShareRecord[] | null;
@@ -8,8 +9,6 @@ type Snapshot = UserShareRecord[] | null;
 export const sharedNotesStore = (() => {
   const listeners = new Set<() => void>();
   let snapshot: Snapshot = null;
-  let inFlight: Promise<void> | null = null;
-  let pendingRefresh = false;
 
   const subscribe = (cb: () => void) => {
     listeners.add(cb);
@@ -45,33 +44,9 @@ export const sharedNotesStore = (() => {
   // A second `refresh()` call while one is in flight schedules a follow-up
   // fetch instead of awaiting the in-flight result — the latter cannot
   // reflect mutations that happened after it was issued (e.g. an upsert
-  // between dialog open and dedupe). All callers (in-flight and queued)
-  // await until the chain has fully drained, so `await refresh()` always
-  // resolves with the snapshot reflecting every refresh issued up to that
-  // point.
-  // Read through functions so TS doesn't narrow `pendingRefresh`/`inFlight`
-  // to their last-assigned values across an await suspension.
-  const wasPending = () => pendingRefresh;
-  const currentInFlight = () => inFlight;
-  const refresh = async (): Promise<void> => {
-    if (inFlight !== null) {
-      pendingRefresh = true;
-      let chain = currentInFlight();
-      while (chain !== null) {
-        await chain;
-        chain = currentInFlight();
-      }
-      return;
-    }
-
-    do {
-      pendingRefresh = false;
-      inFlight = fetchOnce().finally(() => {
-        inFlight = null;
-      });
-      await inFlight;
-    } while (wasPending());
-  };
+  // between dialog open and dedupe). See lib/coalesceRuns.ts.
+  const runner = coalesceRuns(fetchOnce);
+  const refresh = runner.run;
 
   // Optimistic local removal — caller is expected to also call `refresh()` so
   // a failed mutation re-syncs from the server.
@@ -89,9 +64,7 @@ export const sharedNotesStore = (() => {
     }
 
     snapshot = next;
-    if (inFlight !== null) {
-      pendingRefresh = true;
-    }
+    runner.markDirty();
 
     emit();
   };
@@ -110,9 +83,7 @@ export const sharedNotesStore = (() => {
     next.push(record);
     next.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     snapshot = next;
-    if (inFlight !== null) {
-      pendingRefresh = true;
-    }
+    runner.markDirty();
 
     emit();
   };
