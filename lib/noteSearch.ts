@@ -56,6 +56,10 @@ function compareScored(a: Scored, b: Scored): number {
   return b.note.updatedAt.localeCompare(a.note.updatedAt);
 }
 
+function toHit(note: NoteWithContent, needle: string): NoteSearchHit {
+  return { id: note.id, title: note.title, tags: note.tags, updatedAt: note.updatedAt, snippet: snippetAround(note.content, needle) };
+}
+
 export function clampSearchLimit(limit: number | undefined): number {
   if (limit === undefined || !Number.isFinite(limit) || limit < 1) {
     return NOTE_SEARCH_DEFAULT_LIMIT;
@@ -99,11 +103,17 @@ export function searchNotes(
 
   scored.sort(compareScored);
 
-  return scored.slice(0, clampSearchLimit(opts.limit)).map(({ note }) => ({
-    id: note.id,
-    title: note.title,
-    tags: note.tags,
-    updatedAt: note.updatedAt,
-    snippet: snippetAround(note.content, needle),
-  }));
+  return scored.slice(0, clampSearchLimit(opts.limit)).map(({ note }) => toHit(note, needle));
+}
+
+/**
+ * List mode of the search route (no query): every note on or under `tag`, newest
+ * first, as the same short hits — the snippet is then the start of the body.
+ */
+export function listNotesUnderTag(notes: NoteWithContent[], tag: string, limit?: number): NoteSearchHit[] {
+  return notes
+    .filter((note) => isNoteUnderPath(note, tag))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, clampSearchLimit(limit))
+    .map((note) => toHit(note, ''));
 }

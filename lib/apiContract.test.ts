@@ -116,6 +116,7 @@ const SKILL_RELIES_ON = [
   { where: 'PUT /api/todos/{id}', text: 'true = done' },
   { where: 'POST /api/notes/{id}/attachments', text: 'field "file"' },
   { where: 'GET /api/notes/search', text: 'short hits' },
+  { where: 'GET /api/notes/search', text: 'List mode: without q, up to `limit` notes on or under tag' },
 ];
 
 function missingGuidance(spec: Record<string, unknown>): string[] {

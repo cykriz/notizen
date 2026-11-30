@@ -190,3 +190,9 @@ export async function findSlugByNoteId(noteId: string, root: string): Promise<st
 
   return null;
 }
+
+/** A note file's text. The body goes in as `{ content }`: a string is re-parsed by
+ *  gray-matter, which would read a body starting with ---…--- as frontmatter. */
+export function stringifyNoteFile(content: string, data: object): string {
+  return matter.stringify({ content }, data);
+}

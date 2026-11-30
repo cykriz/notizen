@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { clampSearchLimit, searchNotes } from './noteSearch';
+import { clampSearchLimit, listNotesUnderTag, searchNotes } from './noteSearch';
 import { NOTE_SEARCH_DEFAULT_LIMIT, NOTE_SEARCH_MAX_LIMIT } from './noteSearchConstants';
 import type { NoteWithContent } from './fsNoteContent';
 
@@ -45,5 +45,24 @@ describe('searchNotes', () => {
     expect(clampSearchLimit(100)).toBe(NOTE_SEARCH_MAX_LIMIT);
     const many = Array.from({ length: 80 }, (_, i) => note(String(i), { content: 'hit' }));
     expect(searchNotes(many, 'hit', { limit: 100 })).toHaveLength(NOTE_SEARCH_MAX_LIMIT);
+  });
+});
+
+describe('listNotesUnderTag', () => {
+  test('lists only notes on or under the tag, newest first, snippet = body start', () => {
+    const notes = [
+      note('old', { tags: ['corpus/skills'], updatedAt: '2026-01-01T00:00:00.000Z', content: 'Old prompt' }),
+      note('new', { tags: ['corpus/skills/x'], updatedAt: '2026-02-01T00:00:00.000Z', content: 'New prompt' }),
+      note('other', { tags: ['corpus/eingang'], content: 'Not a skill' }),
+    ];
+    const hits = listNotesUnderTag(notes, 'corpus/skills');
+    expect(hits.map((h) => h.id)).toEqual(['new', 'old']);
+    expect(hits[0].snippet).toBe('New prompt');
+  });
+
+  test('limit defaults and is capped', () => {
+    const many = Array.from({ length: 80 }, (_, i) => note(String(i), { tags: ['t'] }));
+    expect(listNotesUnderTag(many, 't')).toHaveLength(NOTE_SEARCH_DEFAULT_LIMIT);
+    expect(listNotesUnderTag(many, 't', 100)).toHaveLength(NOTE_SEARCH_MAX_LIMIT);
   });
 });

@@ -1,7 +1,6 @@
 import fs from 'fs/promises';
 import type { Dirent } from 'fs';
 import path from 'path';
-import matter from 'gray-matter';
 import type { NoteSummary, TrashedNote } from './types';
 import { DEFAULT_NOTE_TITLE } from './constants';
 import { readStoredAttachments } from './fsAttachments';
@@ -13,6 +12,7 @@ import {
   buildSlug,
   ensureDir,
   readNoteFrontmatter,
+  stringifyNoteFile,
   readFrontmatterFile,
   parseTags,
   parsePinned,
@@ -91,7 +91,7 @@ export async function moveNoteToTrash(id: string, root: string): Promise<void> {
       throw new NotFoundError(`Note not found: ${id}`);
     }
 
-    const md = matter.stringify(parsed.content, { ...parsed.data, trashedAt: new Date().toISOString() });
+    const md = stringifyNoteFile(parsed.content, { ...parsed.data, trashedAt: new Date().toISOString() });
     await fs.writeFile(noteMdPath(slug, root), md, 'utf-8');
     await ensureDir(trashNotesDir(root));
     await fs.rename(noteDir(slug, root), trashedNoteDir(slug, root));
@@ -116,7 +116,7 @@ export async function restoreNoteFromTrash(id: string, root: string): Promise<vo
     // (new uuid fragment) so the rename can't clobber an existing note dir.
     const title = typeof data.title === 'string' ? data.title : DEFAULT_NOTE_TITLE;
     const targetSlug = (await pathExists(noteDir(slug, root))) ? buildSlug(title) : slug;
-    await fs.writeFile(trashedNoteMdPath(slug, root), matter.stringify(parsed.content, data), 'utf-8');
+    await fs.writeFile(trashedNoteMdPath(slug, root), stringifyNoteFile(parsed.content, data), 'utf-8');
     await ensureDir(notesDir(root));
     await fs.rename(trashedNoteDir(slug, root), noteDir(targetSlug, root));
   });

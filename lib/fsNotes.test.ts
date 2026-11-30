@@ -12,7 +12,7 @@ import {
   deleteAttachment,
 } from './fsNotes';
 import { attachmentDownloadPath } from './attachmentUpload';
-import { moveNoteToTrash, permanentlyDeleteNote } from './fsTrash';
+import { moveNoteToTrash, permanentlyDeleteNote, restoreNoteFromTrash } from './fsTrash';
 import { listAllTags } from './tagTree';
 
 describe('fsNotes', () => {
@@ -118,5 +118,22 @@ describe('fsNotes', () => {
     expect(await countInList()).toBe(1);
 
     await moveNoteToTrash(note.id, testRoot);
+  });
+
+  // A body that starts with its own ---…--- block must not be read as the file's
+  // frontmatter on write (it was merged into it, or written as char-indexed YAML).
+  test('a body starting with a ---…--- block survives create, update, trash and restore', async () => {
+    for (const content of ['---\nname: x\ndescription: y\n---\nBody', '---\ntext\n---\nBody']) {
+      const note = await createNote({ title: 'Fenced Body', content }, testRoot);
+      expect((await getNote(note.id, testRoot))?.content.trim()).toBe(content);
+      await updateNote(note.id, { pinned: true }, testRoot);
+      const updated = await getNote(note.id, testRoot);
+      expect(updated?.content.trim()).toBe(content);
+      expect(updated?.title).toBe('Fenced Body');
+      await moveNoteToTrash(note.id, testRoot);
+      await restoreNoteFromTrash(note.id, testRoot);
+      expect((await getNote(note.id, testRoot))?.content.trim()).toBe(content);
+      await moveNoteToTrash(note.id, testRoot);
+    }
   });
 });

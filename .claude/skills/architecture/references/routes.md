@@ -6,7 +6,7 @@ Reference of the `architecture` skill. Loaded for changes to `app/api/**`, `app/
 
 ```
 app/api/notes/route.ts              → GET, POST
-app/api/notes/search/route.ts       → GET (?q=&tag=&limit= — full-text, short hits; lib/noteSearch.ts)
+app/api/notes/search/route.ts       → GET (?q=&tag=&limit= — full-text, short hits; without q: list mode, up to `limit` notes under tag; lib/noteSearch.ts)
 app/api/notes/[id]/route.ts         → GET, PUT, DELETE
 app/api/notes/[id]/attachments/     → GET, POST
 app/api/notes/[id]/attachments/[attId]/ → DELETE
@@ -47,7 +47,7 @@ Every route method is declared through `route()` (`lib/apiRoute.ts`, `rawRoute()
 - `lib/apiScope.ts` — tag scope, pure: `getApiTagScope`, `isNoteInScope` (the only scope predicate; empty scope = nothing), `filterNotesForCtx`, `scopeNoteInput` (normalizes key-written tags, places new ones under the scope, keeps the tags the note already carries — `session.note` — adds the scope tag if none is left in scope, rejects a key POST with `id`); for the sidebar: `getUiTagScope(username)` (the scope only for `NOTIZEN_API_USER` with a usable key, else `''`), `isScopeNode`, `scopeFirst`
 - `lib/apiSession.ts` — `scopeNoteSession` / `scopeTrashedNoteSession`: the scope check `route()` runs for `scopedNote`, before the body is read and before `findConflict` (whose 409 carries the full note). Out of scope and not found are the same 404. Cookie sessions pass unchanged
 - `lib/openapi.ts` (+ `openapiHelpers.ts`) — builds the document from the manifest: operations with `access: 'key'`, parameters/bodies/responses from the contract schemas, plus the wrapper's standard 400/401 and the scope 404 (`scopedNote`); other 404s are declared in the route's `responses`; `info.description` names the active scope
-- `lib/noteSearch.ts` (+ `noteSearchConstants.ts`) — `searchNotes`, exact substring search with snippet; deliberately separate from the palette's fuzzy `rankByQuery`
+- `lib/noteSearch.ts` (+ `noteSearchConstants.ts`) — `searchNotes`, exact substring search with snippet, and `listNotesUnderTag`, the list mode without a query (newest first, snippet = body start); deliberately separate from the palette's fuzzy `rankByQuery`
 
 **Review rule — a diff touching the files above or `app/api/**` must keep the contract true:**
 - A route method not declared through `route()`/`rawRoute()`, or one that reads input (`request.json()`, search params, headers) around its contract instead of declaring it, is a finding — the spec cannot see it

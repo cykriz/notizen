@@ -1,6 +1,5 @@
 import fs from 'fs/promises';
 import { v4 as uuidv4 } from 'uuid';
-import matter from 'gray-matter';
 import type { Note, NoteSummary } from './types';
 import { countVisibleAttachments, listAttachmentsBySlug } from './fsAttachments';
 import { deleteRemovedImages } from './fsImageCleanup';
@@ -14,6 +13,7 @@ import {
   rebuildSlug,
   ensureDir,
   readNoteFrontmatter,
+  stringifyNoteFile,
   parseTags,
   parsePinned,
   findSlugByNoteId,
@@ -99,7 +99,7 @@ export async function createNote(
   await ensureDir(noteDir(slug, root));
   await ensureDir(attachmentsDir(slug, root));
 
-  const frontmatter = matter.stringify(input.content, {
+  const frontmatter = stringifyNoteFile(input.content, {
     id,
     title: input.title,
     tags,
@@ -150,7 +150,7 @@ export async function updateNote(
       currentSlug = newSlug;
     }
 
-    const frontmatter = matter.stringify(newContent, {
+    const frontmatter = stringifyNoteFile(newContent, {
       id: existing.id,
       title: newTitle,
       tags: newTags,

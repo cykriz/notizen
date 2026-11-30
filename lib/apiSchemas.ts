@@ -3,6 +3,7 @@ import { SYNC_ENTITY } from './constants';
 import { TodoQuadrantInputSchema } from './quadrantAlias';
 import { NOTE_SEARCH_DEFAULT_LIMIT, NOTE_SEARCH_MAX_LIMIT } from './noteSearchConstants';
 import { COMPLETED_DESCRIPTION, QUADRANT_DESCRIPTION } from './entitySchemas';
+import { normalizeTagPath } from './tagTree';
 
 // Request inputs of the API-key routes. route() (lib/apiRoute.ts) validates with
 // them and the OpenAPI spec renders them, so the docs cannot drift from what a
@@ -43,15 +44,23 @@ export const UpdateTodoSchema = z.object({
   completed: z.boolean().optional().describe(COMPLETED_DESCRIPTION),
 });
 
-// GET /api/notes/search. An over-large `limit` is clamped by searchNotes
-// (lib/noteSearch.ts) to the maximum; a non-numeric one answers 400.
+// GET /api/notes/search. Without q it is the list mode (lib/noteSearch.ts
+// listNotesUnderTag), which needs a tag. An over-large `limit` is clamped to the
+// maximum; a non-numeric one answers 400.
 export const NoteSearchQuerySchema = z.object({
-  q: z.string({ message: 'Query parameter q is required' }).trim().min(1, 'Query parameter q is required'),
-  tag: z.string().optional().describe('Only notes on or under this tag'),
+  q: z
+    .string()
+    .trim()
+    .min(1, 'Query parameter q must not be empty')
+    .optional()
+    .describe('Search text; omit it to list every note under `tag` (list mode)'),
+  tag: z.string().optional().describe('Only notes on or under this tag (full path); required without q'),
   limit: z.coerce
     .number()
     .optional()
     .describe(`Default ${String(NOTE_SEARCH_DEFAULT_LIMIT)}, capped at ${String(NOTE_SEARCH_MAX_LIMIT)}`),
+}).refine((query) => query.q !== undefined || normalizeTagPath(query.tag ?? '') !== '', {
+  message: 'Query parameter q or tag is required',
 });
 
 // The optimistic-concurrency header of both PUT routes (lib/apiHelpers.ts findConflict).

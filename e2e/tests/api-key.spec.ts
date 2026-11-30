@@ -86,6 +86,10 @@ test.describe('API key', () => {
     const hits = (await (await keyApi.get(`/api/notes/search?q=${token}`)).json()) as { id: string }[];
     expect(hits.map((h) => h.id)).toEqual([inScope.id]);
     expect((await keyApi.get('/api/notes/search?q=')).status()).toBe(400);
+    const listed = (await (await keyApi.get(`/api/notes/search?tag=${tag('x')}&limit=50`)).json()) as { id: string }[];
+    expect(listed.map((h) => h.id)).toContain(inScope.id);
+    expect(listed.map((h) => h.id)).not.toContain(privat.id);
+    expect((await keyApi.get('/api/notes/search')).status()).toBe(400);
 
     const untagged = await keyApi.post('/api/notes', { data: { title: 'No tags', content: '' } });
     expect(((await untagged.json()) as Note).tags).toEqual([TEST_API_SCOPE]);

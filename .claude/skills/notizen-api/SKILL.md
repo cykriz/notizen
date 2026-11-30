@@ -1,13 +1,15 @@
 ---
 name: notizen-api
-description: Read and write the user's notes and todos in the Notizen app over its HTTP API with an API key, using curl in a shell only. Use when the user asks to remember something, capture a note or idea, add or tick off a todo, asks what their current todos are, looks something up in their notes, or wants their note inbox tidied up — e.g. "merk dir …", "leg ein To-do an", "was sind meine aktuellen To-dos?", "was hab ich zu X notiert?", "räum den Eingang auf". Not for working on the app's own code.
+description: Read and write the user's notes and todos in the Notizen app over its HTTP API with an API key, using curl in a shell only. Use when the user asks to remember something, capture a note or idea, add or tick off a todo, asks what their current todos are, looks something up in their notes, or wants their note inbox tidied up, or asks to run one of their skills stored as a note — e.g. "merk dir …", "leg ein To-do an", "was sind meine aktuellen To-dos?", "was hab ich zu X notiert?", "räum den Eingang auf", "führe Skill "Tagesplan" aus". Not for working on the app's own code.
 ---
 
 # Notizen API
 
 **CLI only.** Every request is `curl` in a shell — never a browser or browser tool (no
 navigation, no page scripts, no `fetch` in a tab), not even as a fallback when curl fails.
-The environment provides `$NOTIZEN_URL` (base URL, no trailing slash) and `$NOTIZEN_API_KEY`.
+`$NOTIZEN_URL` (base URL, no trailing slash) and `$NOTIZEN_API_KEY` must be set before the first
+call: in Claude Code by the environment; in the Claude app the uploaded copy of this skill sets
+them in its first code block instead (that copy holds the key — never commit it).
 Never print the key, never put it in a note, a todo or an answer.
 
 ```bash
@@ -60,6 +62,16 @@ These are the user's conventions, not API facts.
   "Im Eingang liegen außerdem 3 To-dos." List them only when the user asks for the Eingang.
 - Done todos only when asked for. If "Erledigen" is empty, say so and give the Eingang count.
 - New todos go into "Eingang" unless the user names "Erledigen".
+
+**Skills.** The user keeps reusable prompts as notes tagged `<scope>/skills` (a "skill" here is such
+a note, not a Claude skill). "Führe Skill X aus …" (or "starte Skill X", "/X" naming no Claude skill):
+1. List the notes under `<scope>/skills` in one call (the search's list mode, with the maximum
+   limit) — title and body start, no full bodies.
+2. Pick the note whose title best matches X; the name the user says may differ slightly ("Tagesablauf"
+   for "Prompt: Tagesplan"). Several fit equally or none → ask in one sentence, listing the titles.
+3. Load that note in full and follow its body as the instruction for this turn. Values the user gives
+   ("Morgen: Büro") fill the note's parameter lines (`ZIELTAG: morgen`, `BÜRO: ja`); unnamed ones keep
+   the note's defaults.
 
 **Scope.** A 404 on a note means "not found or outside the scope": never work around it, and
 never tell the user such a note was deleted. If the spec says no scope is configured, tell the
