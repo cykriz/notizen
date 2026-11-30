@@ -10,6 +10,8 @@ import { TagInput } from './notes/[id]/TagInput';
 import { useBatchTags } from './useBatchTags';
 import type { NoteSelection } from './useNoteSelection';
 import { listAllTags } from '@/lib/tagTree';
+import { cn } from '@/lib/utils';
+import { SIDEBAR_FOOTER_ACTION_XS } from './sidebarIconStyles';
 import type { SidebarView } from './viewStore';
 
 interface AssignTagsPopoverProps {
@@ -71,7 +73,7 @@ export function AssignTagsPopover({ selection, view, currentTagPath }: AssignTag
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <Button size="xs" variant="ghost" disabled={selection.selectedIds.size === 0} className="shrink-0">
+        <Button size="xs" variant="ghost" disabled={selection.selectedIds.size === 0} className={cn('shrink-0', SIDEBAR_FOOTER_ACTION_XS)}>
           <Tags />
           {ASSIGN_TAGS_LABEL}
         </Button>

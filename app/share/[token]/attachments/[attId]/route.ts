@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { NotFoundError, getAttachmentFilePath } from '@/lib/fsNotes';
 import { getShare } from '@/lib/fsShares';
 import { userRootFor } from '@/lib/fsHelpers';
-import { INLINE_SAFE_MIMES, SHARE_CACHE_CONTROL } from '@/lib/constants';
+import { SHARE_CACHE_CONTROL } from '@/lib/constants';
+import { isInlineSafeMime } from '@/lib/mediaTypes';
 import { contentDisposition } from '@/lib/contentDisposition';
 import { ATT_ID_PATTERN } from '@/lib/attachmentUpload';
 
@@ -41,7 +42,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     const nodeStream = createReadStream(filePath);
     const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream;
 
-    const safeInline = INLINE_SAFE_MIMES.includes(mimeType);
+    const safeInline = isInlineSafeMime(mimeType);
     const contentType = safeInline ? mimeType : 'application/octet-stream';
     const disposition = contentDisposition(fileName, { inline: safeInline });
 

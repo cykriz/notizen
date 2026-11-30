@@ -6,6 +6,9 @@ import * as attachment from '@/app/api/notes/[id]/attachments/[attId]/route';
 import * as download from '@/app/api/notes/[id]/attachments/[attId]/download/route';
 import * as search from '@/app/api/notes/search/route';
 import * as openapi from '@/app/api/openapi.json/route';
+import * as paperlessDocuments from '@/app/api/paperless/documents/route';
+import * as paperlessDocument from '@/app/api/paperless/documents/[id]/route';
+import * as paperlessFile from '@/app/api/paperless/documents/[id]/[variant]/route';
 import * as todos from '@/app/api/todos/route';
 import * as todo from '@/app/api/todos/[id]/route';
 import * as trash from '@/app/api/trash/route';
@@ -27,6 +30,9 @@ export const API_ROUTES: Record<string, Record<string, unknown>> = {
   '/api/notes/{id}/attachments/{attId}': attachment,
   '/api/notes/{id}/attachments/{attId}/download': download,
   '/api/openapi.json': openapi,
+  '/api/paperless/documents': paperlessDocuments,
+  '/api/paperless/documents/{id}': paperlessDocument,
+  '/api/paperless/documents/{id}/{variant}': paperlessFile,
   '/api/todos': todos,
   '/api/todos/{id}': todo,
   '/api/trash': trash,

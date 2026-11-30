@@ -1,4 +1,5 @@
 import type { PreviewMode, SyncAction, SyncEntityType } from './types';
+import { PAPERLESS_API_PREFIX } from './paperlessConstants';
 
 export const AUTH_COOKIE_NAME = 'notizen-session';
 export const AUTH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60; // 7 days
@@ -41,10 +42,10 @@ export const SW_MSG_ENSURE_PRECACHE = 'ENSURE_PRECACHE';
 export const SW_INTERNAL_HEADER = 'x-sw-internal';
 export const OFFLINE_PATH = '/offline';
 
-// API routes the service worker must NOT touch: online-only trash management +
-// per-user settings. Bypassing keeps them out of the small api-v1 FIFO (so they
-// never evict note/todo data) and prevents serving stale trash offline.
-export const SW_BYPASS_API_PREFIXES = ['/api/trash', '/api/user/settings'] as const;
+// API routes the service worker must NOT touch: online-only trash management,
+// per-user settings and the paperless passthrough (no browser-side document copy).
+// Keeps them out of the small api-v1 FIFO and never serves stale trash offline.
+export const SW_BYPASS_API_PREFIXES = ['/api/trash', '/api/user/settings', PAPERLESS_API_PREFIX] as const;
 
 // The one zone every user-facing date is rendered and compared in (see lib/utils.ts
 // for why it is pinned). Single place a per-user setting would later hook in.
@@ -74,8 +75,6 @@ export const SHARE_EXPIRY_LABELS: Record<ShareExpiryPreset, string> = {
   '1m': '1 Monat',
   never: 'Unbegrenzt',
 };
-
-export const INLINE_SAFE_MIMES: readonly string[] = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
 export const DEFAULT_NOTE_TITLE = 'Unbenannt';
 

@@ -17,6 +17,7 @@ import {
   VIEW_TAGS_LABEL,
 } from '@/lib/constants';
 import { AssignTagsPopover } from './AssignTagsPopover';
+import { SIDEBAR_FOOTER_CREATE, SIDEBAR_FOOTER_ICON } from './sidebarIconStyles';
 import { TrashOffIcon } from './TrashOffIcon';
 import type { NoteSelection } from './useNoteSelection';
 import { viewStore, type SidebarView } from './viewStore';
@@ -57,7 +58,7 @@ export function NotesSidebarFooter({
             {selection.selectedIds.size} {SELECTED_COUNT_SUFFIX}
           </span>
           <AssignTagsPopover selection={selection} view={view} currentTagPath={currentTagPath} />
-          <Button size="icon-xs" variant="ghost" onClick={selection.exitSelection} title={CANCEL_LABEL}>
+          <Button size="icon-xs" variant="ghost" onClick={selection.exitSelection} title={CANCEL_LABEL} className={SIDEBAR_FOOTER_ICON}>
             <ArrowLeft />
           </Button>
         </div>
@@ -73,10 +74,10 @@ export function NotesSidebarFooter({
           variant="ghost"
           onClick={handleCreate}
           disabled={pending || view === 'trash'}
-          className="flex-1 justify-start"
+          className={cn('flex-1 justify-start', SIDEBAR_FOOTER_CREATE)}
         >
           <Plus />
-          Neue Notiz
+          <span className="max-lg:sr-only">Neue Notiz</span>
         </Button>
         <Button
           size="icon-xs"
@@ -84,6 +85,7 @@ export function NotesSidebarFooter({
           onClick={onCreateFolder}
           disabled={pending || view === 'trash'}
           title={NEW_FOLDER_LABEL}
+          className={SIDEBAR_FOOTER_ICON}
         >
           <FolderPlus />
         </Button>
@@ -95,13 +97,14 @@ export function NotesSidebarFooter({
           }}
           disabled={view === 'trash'}
           title={view === 'tags' ? VIEW_ALL_LABEL : VIEW_TAGS_LABEL}
+          className={SIDEBAR_FOOTER_ICON}
         >
           {view === 'tags' ? <List /> : <Tags />}
         </Button>
         <Button
           size="icon-xs"
           variant="ghost"
-          className="group"
+          className={cn('group', SIDEBAR_FOOTER_ICON)}
           onClick={() => {
             viewStore.toggleTrash();
           }}
@@ -121,7 +124,7 @@ export function NotesSidebarFooter({
           }}
           disabled={view === 'trash'}
           title={SELECT_NOTES_LABEL}
-          className={cn({ 'bg-accent': selection.selectionMode })}
+          className={cn(SIDEBAR_FOOTER_ICON, { 'bg-accent': selection.selectionMode })}
         >
           <ListChecks />
         </Button>

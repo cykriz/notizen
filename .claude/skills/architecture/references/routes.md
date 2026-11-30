@@ -19,6 +19,9 @@ app/api/trash/[type]/[id]/route.ts  → DELETE (purge one item)
 app/api/trash/[type]/[id]/restore/route.ts → POST
 app/api/user/settings/route.ts      → GET, PUT
 app/api/openapi.json/route.ts       → GET (OpenAPI 3.1 of the API-key surface; lib/openapi.ts)
+app/api/paperless/documents/route.ts → GET (?query=&page=&page_size=&tag= — paperless search, slim page { count, next, results })
+app/api/paperless/documents/[id]/route.ts → GET (metadata + resolved names + OCR `content`)
+app/api/paperless/documents/[id]/[variant]/route.ts → GET (thumb | preview | download, ?original=true; streamed, Range passthrough)
 app/api/health/route.ts              → POST (not GET — the SW only caches GET, so POST is what keeps the probe off the cache)
 app/serwist/[...path]/route.ts       → service worker (NOT under app/api/ — it is a public prefix in `proxy.ts`)
 ```
@@ -37,7 +40,7 @@ A valid share token grants read access to the shared note AND every attachment o
 
 ## API contract (API key + OpenAPI)
 
-Every route method is declared through `route()` (`lib/apiRoute.ts`, `rawRoute()` for the binary download) — the single source of its contract. `access` is required: `'key'` (cookie **or** API key, via `getApiSession`), `'cookie'` (the app only, via `getUserSession`), `'public'` (health). The wrapper authenticates first, parses `params`, runs the note scope check (`scopedNote`), then parses `query`/`headers`/`body`/`form` (400), and checks every reply against `responses` — at compile time (`reply(status, body)` is typed by the declared map) and at run time (a valid reply goes out with its original body, unchanged; a mismatch answers 500 and logs). Thrown errors go through `errorResponse`. The contract hangs on the handler under a symbol; no extra exports.
+Every route method is declared through `route()` (`lib/apiRoute.ts`, `rawRoute()` for binary streams — it takes `params`, `query` and `headers`) — the single source of its contract. `access` is required: `'key'` (cookie **or** API key, via `getApiSession`), `'cookie'` (the app only, via `getUserSession`), `'public'` (health). The wrapper authenticates first, parses `params`, runs the note scope check (`scopedNote`), then parses `query`/`headers`/`body`/`form` (400), and checks every reply against `responses` — at compile time (`reply(status, body)` is typed by the declared map) and at run time (a valid reply goes out with its original body, unchanged; a mismatch answers 500 and logs). Thrown errors go through `errorResponse`. The contract hangs on the handler under a symbol; no extra exports.
 
 - `lib/apiRoute.ts` — `route`, `rawRoute` (responses as `RawContent`), `getContract`. Tests: `lib/apiRoute.test.ts` (runtime + `@ts-expect-error` compile controls)
 - `lib/apiManifest.ts` — `API_ROUTES`: path template → route module namespace, read lazily by the spec
@@ -67,3 +70,7 @@ Every route method is declared through `route()` (`lib/apiRoute.ts`, `rawRoute()
 
 The segment overrides (`app/share/layout.tsx`, `error.tsx`, `not-found.tsx`) and the
 `loading.tsx` trap of the share page are in `references/pages.md`.
+
+## paperless passthrough
+
+`/api/paperless/**` is a live, read-only proxy to paperless-ngx (`access: 'key'`, not tag-scoped — paperless's token decides visibility). `lib/paperlessClient.ts` is the only reader of `PAPERLESS_URL`/`PAPERLESS_TOKEN`: `paperlessGet` (GET only, `cache: 'no-store'`, `redirect: 'error'`, header timeout), `paperlessJson` (zod-parsed), `streamUpstream` (header allowlist, rebuilt Content-Disposition, `nosniff`). Every failure is a `PaperlessError` with a fixed message that `errorResponse` maps to its status (503 off, 502 unreachable/token, 404). JSON replies are rebuilt field by field (`toPaperlessDocument`, `lib/paperlessNames.ts`), never the upstream body. Nothing is persisted: SW bypass via `SW_BYPASS_API_PREFIXES`, `Cache-Control: no-store` set in `proxy.ts` for the whole prefix; only tag/correspondent/type names live in a 5-minute in-memory map.

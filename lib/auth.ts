@@ -107,4 +107,3 @@ export async function requireAuth(): Promise<string> {
   return (await requireAuthSession()).root;
 }
 
-export { isAuthEnabled } from './users';

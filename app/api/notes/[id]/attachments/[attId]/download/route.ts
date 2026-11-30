@@ -5,7 +5,7 @@ import { createReadStream } from 'fs';
 import { Readable } from 'stream';
 import { getAttachmentFilePath } from '@/lib/fsNotes';
 import { rawRoute } from '@/lib/apiRoute';
-import { IdParams, liveNoteScope } from '@/lib/apiSchemas';
+import { IdParams, liveNoteScope, RangeHeaders } from '@/lib/apiSchemas';
 import { contentDisposition } from '@/lib/contentDisposition';
 
 interface ByteRange { start: number; end: number }
@@ -69,7 +69,7 @@ export const GET = rawRoute({
   scopedNote: liveNoteScope,
   summary: 'Download an attachment (supports Range requests)',
   params: IdParams.extend({ attId: z.string() }),
-  headers: z.object({ Range: z.string().optional().describe('Single byte range, e.g. "bytes=0-1023"') }),
+  headers: RangeHeaders,
   responses: {
     200: { contentType: FILE, description: "File bytes; Content-Type is the attachment's MIME type" },
     206: { contentType: FILE, description: 'Partial content (Range request)' },

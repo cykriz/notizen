@@ -41,8 +41,9 @@ Without network access on first use, read-aloud falls back to the browser's buil
 Web Speech API.
 
 A few features talk to your own server and are therefore online-only: the **trash**
-(including the retention setting) and **share links**, both creating them and viewing a
-shared note. The service worker deliberately never caches these routes, so they cannot
+(including the retention setting), **share links** (creating them and viewing a shared note) and
+the **"Dokumente"** view of paperless-ngx documents — the last one on purpose, so no second copy
+of your scans exists anywhere (see *paperless-ngx* below). The service worker deliberately never caches these routes, so they cannot
 show stale data. Nothing else in the app needs the network at runtime.
 
 ## Quick Start (Development)
@@ -82,6 +83,8 @@ for without echo — that keeps it out of both your shell history and the termin
 | `NOTIZEN_API_KEY`       | —             | API key for external clients; unset or under 32 characters = off   |
 | `NOTIZEN_API_USER`      | —             | User whose data the API key acts on                                |
 | `NOTIZEN_API_TAG_SCOPE` | —             | Top-level tag the key may see (compose default `corpus`); empty = no notes |
+| `PAPERLESS_URL`         | —             | paperless-ngx base URL, e.g. `http://host.docker.internal:8010`; unset = off |
+| `PAPERLESS_TOKEN`       | —             | API token of the paperless user notizen reads as; unset = off      |
 
 ### Tests
 
@@ -229,6 +232,37 @@ DELETE /api/notes/:id/attachments/:attId        # delete an attachment permanent
 POST   /api/health                              # public reachability probe: { "app": "notizen" }
 ```
 
+### paperless-ngx Documents
+
+With `PAPERLESS_URL` and `PAPERLESS_TOKEN` set, the app gets a **"Dokumente"** tab (search,
+inline PDF preview, download) and the API gains three read-only routes — documented in
+`/api/openapi.json` like every other key route:
+
+```
+GET /api/paperless/documents?query=&page=&page_size=&tag=   # search / newest first; { count, next, results }
+GET /api/paperless/documents/:id                            # metadata with resolved names + OCR text
+GET /api/paperless/documents/:id/:variant                   # thumb | preview | download (?original=true), Range-capable
+```
+
+- **Pure passthrough.** Every request goes to paperless live and is streamed back; notizen writes
+  nothing to disk, the service worker never caches `/api/paperless/`, and every reply carries
+  `Cache-Control: no-store`. Only tag/correspondent/type *names* are held in memory for 5 minutes.
+- **Read-only.** notizen only ever sends `GET` to paperless.
+- **Permissions are paperless's.** Create a dedicated paperless user that may *view* exactly the
+  documents notizen should show, and use its token. notizen adds no permission layer of its own:
+  every notizen user and the API key see the same documents, and `NOTIZEN_API_TAG_SCOPE` does
+  not apply (it scopes notes only).
+- **Docker.** `localhost` inside the container is the container itself, so `docker-compose.yml`
+  maps `host.docker.internal` to the host (`extra_hosts`). Put the values into the NAS-side `.env`:
+
+  ```
+  PAPERLESS_URL=http://host.docker.internal:8010
+  PAPERLESS_TOKEN=<token of the dedicated paperless user>
+  ```
+
+- Either value unset: no tab, and the routes answer `503`. paperless unreachable or the token
+  rejected: `502` (the message never contains upstream details or the token).
+
 ### Share Links
 
 Share links are created and revoked through server actions (`app/(app)/shareActions.ts`), not
@@ -314,6 +348,8 @@ All errors return:
 | 404    | Not found        |
 | 409    | Conflict — the `X-Expected-UpdatedAt` header no longer matches the stored version |
 | 500    | Internal error   |
+| 502    | paperless unreachable or its token rejected (`/api/paperless/` only) |
+| 503    | paperless integration not configured (`/api/paperless/` only) |
 
 ## Tech Stack
 

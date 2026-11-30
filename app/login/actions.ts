@@ -6,7 +6,6 @@ import { verifyPassword } from '@/lib/users';
 import { createSessionCookie } from '@/lib/sessionCookie';
 import { AUTH_COOKIE_NAME, AUTH_COOKIE_MAX_AGE } from '@/lib/constants';
 import { createLoginRateLimit } from '@/lib/loginRateLimit';
-import { LOGIN_PATH } from '@/lib/pathConstants';
 
 export interface LoginState {
   error: string | null;
@@ -53,10 +52,4 @@ export async function loginAction(
   });
 
   redirect('/notes');
-}
-
-export async function logoutAction(): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.delete(AUTH_COOKIE_NAME);
-  redirect(LOGIN_PATH);
 }

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { route } from './apiRoute';
+import { rawRoute, route } from './apiRoute';
 import { ExpectedVersionHeaders } from './apiSchemas';
 import { ErrorSchema } from './entitySchemas';
 
@@ -69,6 +69,24 @@ describe('route()', () => {
       reply(200, body));
     const req = new NextRequest('http://localhost/x', { method: 'POST', body: '{nope' });
     expect((await withBody(req, { params: Promise.resolve({}) })).status).toBe(400);
+  });
+
+  test('rawRoute() validates its declared query (400) and hands it over typed', async () => {
+    const file = rawRoute({
+      access: 'public',
+      summary: 'raw query',
+      query: z.object({ original: z.enum(['true', 'false']).optional() }),
+      responses: { 200: { contentType: 'text/plain', description: 'echo' } },
+    }, ({ query }) => {
+      const original: 'true' | 'false' | undefined = query.original;
+      // @ts-expect-error — an undeclared query field must not compile
+      void query.other;
+      return Promise.resolve(new Response(original ?? 'none'));
+    });
+    const call = (qs: string) => file(new NextRequest(`http://localhost/x${qs}`), { params: Promise.resolve({}) });
+    expect(await (await call('?original=true')).text()).toBe('true');
+    expect(await (await call('')).text()).toBe('none');
+    expect((await call('?original=yes')).status).toBe(400);
   });
 
   test('compile-time controls', () => {

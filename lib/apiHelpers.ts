@@ -3,17 +3,23 @@ import type { z } from 'zod';
 import { NotFoundError } from './fsHelpers';
 import { UnauthorizedError } from './auth';
 import { ScopeInputError } from './apiScope';
+import { PaperlessError } from './paperlessClient';
 
 /** Extract a human-readable message from an unknown caught value. */
 export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Unknown error';
 }
 
-/** Return a JSON error response. NotFoundError → 404, UnauthorizedError → 401, ScopeInputError → 400. */
+/**
+ * Return a JSON error response. NotFoundError → 404, UnauthorizedError → 401,
+ * ScopeInputError → 400, PaperlessError → its own status (its message is fixed).
+ */
 export function errorResponse(err: unknown): NextResponse {
   const message = errorMessage(err);
   let status = 500;
-  if (err instanceof NotFoundError) {
+  if (err instanceof PaperlessError) {
+    status = err.status;
+  } else if (err instanceof NotFoundError) {
     status = 404;
   } else if (err instanceof UnauthorizedError) {
     status = 401;

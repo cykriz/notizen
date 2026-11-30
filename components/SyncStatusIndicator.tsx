@@ -2,6 +2,7 @@
 
 import { FailedSyncDialog } from '@/app/(app)/FailedSyncDialog';
 import { useData } from '@/app/(app)/dataContext';
+import { SIDEBAR_HEADER_ICON } from '@/app/(app)/sidebarIconStyles';
 import { Button } from '@/components/ui/button';
 import {
   FAILED_SYNC_OPEN_LABEL,
@@ -20,6 +21,9 @@ import {
 } from '@/lib/syncStatusConstants';
 import { Cloud, CloudAlert, CloudCheck, CloudOff, CloudUpload, RefreshCcw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+
+// Button merges className via cn(), so the shared tokens override its own size-9 and hover.
+const SYNC_BUTTON_CLASS = `${SIDEBAR_HEADER_ICON} hover:bg-sidebar-accent hover:text-sidebar-accent-foreground`;
 
 export function SyncStatusIndicator() {
   const { isOnline, hasPendingSync, failedSyncCount, syncNow, reseedFromQueues } = useData();
@@ -81,22 +85,22 @@ export function SyncStatusIndicator() {
   // just-finished beats unsent work beats resting.
   function renderIcon() {
     if (syncing) {
-      return <RefreshCcw className="h-3.5 w-3.5 text-muted-foreground animate-spin direction-reverse" />;
+      return <RefreshCcw className="text-muted-foreground animate-spin direction-reverse" />;
     }
 
     if (refreshError) {
-      return <CloudAlert className="h-3.5 w-3.5 text-destructive" />;
+      return <CloudAlert className="text-destructive" />;
     }
 
     if (refreshDone) {
-      return <CloudCheck className="h-3.5 w-3.5 text-muted-foreground" />;
+      return <CloudCheck className="text-muted-foreground" />;
     }
 
     if (hasPendingSync) {
-      return <CloudUpload className="h-3.5 w-3.5 text-muted-foreground animate-pulse" />;
+      return <CloudUpload className="text-muted-foreground animate-pulse" />;
     }
 
-    return <Cloud className="h-3.5 w-3.5 text-muted-foreground" />;
+    return <Cloud className="text-muted-foreground" />;
   }
 
   // Dialog is rendered alongside every branch so its close animation completes
@@ -131,12 +135,12 @@ export function SyncStatusIndicator() {
           }}
           aria-label={FAILED_SYNC_OPEN_LABEL}
           title={failedSyncIndicatorTitle(failedSyncCount, isOnline)}
-          className="h-auto w-auto p-0"
+          className={SYNC_BUTTON_CLASS}
         >
           {isOnline ? (
-            <CloudAlert className="h-3.5 w-3.5 text-destructive" />
+            <CloudAlert className="text-destructive" />
           ) : (
-            <CloudOff className="h-3.5 w-3.5 text-destructive" />
+            <CloudOff className="text-destructive" />
           )}
         </Button>
         {dialog}
@@ -147,8 +151,8 @@ export function SyncStatusIndicator() {
   if (!isOnline) {
     return (
       <>
-        <span title={SYNC_OFFLINE_TITLE}>
-          <CloudOff className="h-3.5 w-3.5 text-muted-foreground" />
+        <span title={SYNC_OFFLINE_TITLE} className={SIDEBAR_HEADER_ICON}>
+          <CloudOff className="text-muted-foreground" />
         </span>
         {dialog}
       </>
@@ -167,7 +171,7 @@ export function SyncStatusIndicator() {
         onClick={handleSync}
         aria-label={hasPendingSync ? SYNC_PENDING_LABEL : SYNC_IDLE_LABEL}
         title={buttonTitle()}
-        className="h-auto w-auto p-0"
+        className={SYNC_BUTTON_CLASS}
       >
         {renderIcon()}
       </Button>

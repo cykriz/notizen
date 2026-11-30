@@ -101,7 +101,7 @@ self.addEventListener('message', (event) => {
 
 // Everything in the pages cache is user-specific HTML — /notes and /todos carry
 // the list, and even the note shell embeds the server-rendered sidebar — so all
-// of it goes on logout. /offline is the one exception: a public route with no
+// of it goes when the session ends (/login). /offline is the one exception: a public route with no
 // user data, and keeping it means a logged-out device still gets the themed
 // offline page instead of the inline 503 last resort.
 async function clearUserPages(): Promise<void> {
@@ -139,8 +139,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Online-only endpoints (trash management, user settings) bypass the SW so
-  // they always hit the network and never serve stale data or evict note data.
+  // Online-only endpoints (trash management, user settings, paperless documents)
+  // bypass the SW so they always hit the network and are never cached at all.
   if (SW_BYPASS_API_PREFIXES.some((p) => url.pathname.startsWith(p))) {
     return;
   }

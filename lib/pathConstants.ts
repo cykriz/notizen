@@ -7,6 +7,8 @@ import { OFFLINE_PATH, OFFLINE_SHELL_PATH } from './constants';
 export const NOTES_PATH = '/notes';
 export const NOTES_PATH_PREFIX = '/notes/';
 export const TODOS_PATH = '/todos';
+// Online-only (paperless passthrough): deliberately not in SW_PRECACHE_PATHS.
+export const DOCUMENTS_PATH = '/documents';
 
 // The two unauthenticated entry points. Agreed on by the proxy's public-prefix
 // list, every server-side `redirect()` out of a protected tree, and the client's

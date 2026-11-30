@@ -76,3 +76,6 @@ export const TrashTypeSchema = z.enum([SYNC_ENTITY.NOTE, SYNC_ENTITY.TODO], { me
 // live note (lib/apiRoute.ts scopedNote).
 export const IdParams = z.object({ id: z.string() });
 export const liveNoteScope = { trashed: false, id: (p: { id: string }) => p.id };
+
+// A single-range `Range` header — the streaming routes (attachment download, paperless files).
+export const RangeHeaders = z.object({ Range: z.string().optional().describe('Single byte range, e.g. "bytes=0-1023"') });

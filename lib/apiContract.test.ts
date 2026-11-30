@@ -30,6 +30,9 @@ const KEY_OPERATIONS = [
   'GET /api/trash',
   'POST /api/trash/{type}/{id}/restore',
   'GET /api/openapi.json',
+  'GET /api/paperless/documents',
+  'GET /api/paperless/documents/{id}',
+  'GET /api/paperless/documents/{id}/{variant}',
 ];
 const PUBLIC_OPERATIONS = ['POST /api/health'];
 

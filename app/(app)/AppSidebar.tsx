@@ -6,13 +6,14 @@ import { useGlobalShortcut } from '@/hooks/useGlobalShortcut';
 import { useSwipeBack } from '@/hooks/useSwipeBack';
 import { FAILED_SYNC_TAG, SYNC_ENTITY } from '@/lib/constants';
 import { SHORTCUT } from '@/lib/globalShortcuts';
-import { NOTES_PATH, TODOS_PATH } from '@/lib/pathConstants';
+import { DOCUMENTS_PATH, NOTES_PATH, TODOS_PATH } from '@/lib/pathConstants';
 import { parentTagPath } from '@/lib/tagTree';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AppSidebarBody } from './AppSidebarBody';
 import { AppSidebarHeader } from './AppSidebarHeader';
 import { CreateTagFolderDialog } from './CreateTagFolderDialog';
+import { DocumentsSidebar } from './documents/DocumentsSidebar';
 import { currentFolderStore, folderTags } from './currentFolderStore';
 import { useData } from './dataContext';
 import { withFailedSyncTag } from './failedSyncTag';
@@ -26,16 +27,17 @@ import { useCreateNote } from './useCreateNote';
 import { useFailedEntityIds } from './useFailedEntityIds';
 import { useNoteSelection } from './useNoteSelection';
 import { useSidebarChrome } from './useSidebarChrome';
+import { useSidebarDoubleClick } from './useSidebarDoubleClick';
 import { useTagStateSync } from './useTagStateSync';
 import { viewStore } from './viewStore';
 
 interface AppSidebarProps {
-  authEnabled: boolean;
   // The API key's tag scope for this user, '' when none (lib/apiScope.ts getUiTagScope).
   apiTagScope: string;
+  paperlessEnabled: boolean;
 }
 
-export function AppSidebar({ authEnabled, apiTagScope }: AppSidebarProps) {
+export function AppSidebar({ apiTagScope, paperlessEnabled }: AppSidebarProps) {
   const { notes, todos, refreshFromServer } = useData();
   const { isMobile } = useSidebar();
   const finePointer = useFinePointer();
@@ -98,26 +100,7 @@ export function AppSidebar({ authEnabled, apiTagScope }: AppSidebarProps) {
     [createTagFolder, folderParent],
   );
 
-  const handleSidebarDoubleClick = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      const target = e.target instanceof Element ? e.target : null;
-      if (!target) {
-        return;
-      }
-
-      const interactive = target.closest(
-        'a, button, input, textarea, select, label, [role="button"], [role="link"], [role="menuitem"], [role="checkbox"], [role="option"], [role="tab"], [role="treeitem"], [contenteditable="true"]',
-      );
-      if (interactive) {
-        return;
-      }
-
-      // dblclick selects the word under the cursor — clear it so the new note opens with no stray selection
-      window.getSelection()?.removeAllRanges();
-      handleCreate();
-    },
-    [handleCreate],
-  );
+  const handleSidebarDoubleClick = useSidebarDoubleClick(handleCreate);
 
   useGlobalShortcut(SHORTCUT.VIEW_NOTES, () => {
     router.push(NOTES_PATH);
@@ -127,9 +110,15 @@ export function AppSidebar({ authEnabled, apiTagScope }: AppSidebarProps) {
     router.push(TODOS_PATH);
   });
 
+  const header = <AppSidebarHeader paperlessEnabled={paperlessEnabled} pathname={pathname} onTabClick={refreshFromServer} />;
+  // "Dokumente" swaps the whole body: the sidebar lists paperless documents, not notes.
+  if (paperlessEnabled && isTabActive(DOCUMENTS_PATH, pathname)) {
+    return <DocumentsSidebar header={header} />;
+  }
+
   return (
     <Sidebar variant="floating">
-      <AppSidebarHeader authEnabled={authEnabled} pathname={pathname} onTabClick={refreshFromServer} />
+      {header}
 
       <div
         ref={setSwipeEl}

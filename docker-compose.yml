@@ -15,4 +15,11 @@ services:
       NOTIZEN_API_KEY: ${NOTIZEN_API_KEY:-}
       NOTIZEN_API_USER: ${NOTIZEN_API_USER:-}
       NOTIZEN_API_TAG_SCOPE: ${NOTIZEN_API_TAG_SCOPE:-corpus}
+      # Read-only paperless-ngx passthrough (README › paperless-ngx Documents). Real
+      # values in the NAS-side .env as well; either one empty = feature off.
+      PAPERLESS_URL: ${PAPERLESS_URL:-}
+      PAPERLESS_TOKEN: ${PAPERLESS_TOKEN:-}
+    # `localhost` inside the container is the container itself; this name reaches the host.
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     restart: always

@@ -10,6 +10,7 @@ Next.js 16 renamed middleware to proxy. The file exports `proxy(request)` and a 
 - **Public paths** (bypass auth): `/login`, `/setup`, `/_next/`, `/serwist/`, `/manifest.webmanifest`, `/icons/`, `/api/health`, `/offline`, `/favicon.ico`, `/share/`
 - Static files needed before login (PWA/touch icons — iOS fetches them on "Add to Home Screen" without a session) must live in `public/icons/`; anything else in the `public/` root (except `/manifest.webmanifest`, listed by name) is behind auth. Guarded by `e2e/tests/pwa-icons.spec.ts`
 - Responses under `/share/` additionally get `Cache-Control: private, max-age=0, must-revalidate` so revocation/expiry take effect immediately
+- Authenticated responses under `/api/paperless/` (`PAPERLESS_API_PREFIX`) get `Cache-Control: no-store` — no browser-side copy of a paperless document; `route()` handlers cannot set headers, so the proxy is the one place for the whole prefix
 - **No users configured** → redirect to `/setup` (API routes get 401)
 - **Auth decision** → `resolveRequestAuth(authorizationHeader, cookie)` (`lib/requestAuth.ts`), the same function `lib/auth.ts` uses, so proxy and handlers cannot disagree. A `Bearer` header means key-only (the cookie is ignored); any other `Authorization` header is ignored and the cookie decides (signature + expiry + user + password-hash prefix)
 - **No/invalid credential** → redirect to `/login` (API routes get 401)
@@ -69,7 +70,7 @@ USERS_DATA_DIR = 'users'
 ## Pages
 
 - `app/login/page.tsx` — login form (client component), clears localStorage + SW caches on mount
-- `app/login/actions.ts` — `loginAction`, `logoutAction`. Throttling is delegated to `lib/loginRateLimit.ts` (`MAX_ATTEMPTS` 5 per `WINDOW_MS` 60s per username, at most `MAX_TRACKED` 1000 names). That module holds the eviction policy — lowest counter first, locked-out entries never evicted — because the key is attacker-chosen; the reasoning and its tests are there, not in the action
+- `app/login/actions.ts` — `loginAction` (there is no logout action: a session ends by its cookie expiring or being cleared). Throttling is delegated to `lib/loginRateLimit.ts` (`MAX_ATTEMPTS` 5 per `WINDOW_MS` 60s per username, at most `MAX_TRACKED` 1000 names). That module holds the eviction policy — lowest counter first, locked-out entries never evicted — because the key is attacker-chosen; the reasoning and its tests are there, not in the action
 - `app/setup/page.tsx` — setup instructions (shown when no users exist)
 - `app/(app)/layout.tsx` — calls `getUserDataDir()`, catches errors to redirect
 

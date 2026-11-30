@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import path from 'path';
+import { PAPERLESS_STUB_PORT, PAPERLESS_STUB_TOKEN } from './paperlessStub';
 
 // Stabilize the notes-root path across Playwright processes: the runner and
 // each worker all evaluate this file, but have different PIDs. Storing the
@@ -69,6 +70,10 @@ export default defineConfig({
       NOTIZEN_API_KEY: TEST_API_KEY,
       NOTIZEN_API_USER: TEST_USER.username,
       NOTIZEN_API_TAG_SCOPE: TEST_API_SCOPE,
+      // The paperless stub from global-setup (e2e/paperlessStub.ts); a reused dev
+      // server needs these two as well, or e2e/tests/paperless.spec.ts fails.
+      PAPERLESS_URL: `http://localhost:${PAPERLESS_STUB_PORT.toString()}`,
+      PAPERLESS_TOKEN: PAPERLESS_STUB_TOKEN,
     },
     timeout: 90_000,
   },

@@ -6,9 +6,6 @@
 // the build-versioned caches are empty and the repair matters most. `ready`
 // resolves for an uncontrolled page too, and an active worker receives messages
 // whether or not it controls the sender.
-//
-// Exception: lib/clearSwCaches.ts deliberately stays on `controller` — see the
-// note there.
 
 // `ready` never settles when no SW is registered (dev mode unregisters it,
 // /share/ never registers one), so every await needs an escape hatch.

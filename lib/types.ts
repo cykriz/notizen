@@ -35,6 +35,7 @@ export type { TodoQuadrant };
 
 // Same reasoning for TodoColumnKey, derived from TODO_COLUMN in lib/todoColumns.ts.
 import type { TodoColumnKey } from './todoColumns';
+import type { DOCUMENTS_STATUS, PAPERLESS_VARIANT } from './paperlessConstants';
 export type { TodoColumnKey };
 
 export type SyncEntityType = 'note' | 'todo';
@@ -109,3 +110,6 @@ export interface AuthIdentity {
   username: string;
   via: AuthVia;
 }
+
+export type DocumentsStatus = (typeof DOCUMENTS_STATUS)[keyof typeof DOCUMENTS_STATUS];
+export type DocumentVariant = (typeof PAPERLESS_VARIANT)[keyof typeof PAPERLESS_VARIANT];

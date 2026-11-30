@@ -77,6 +77,10 @@ a note, not a Claude skill). "Führe Skill X aus …" (or "starte Skill X", "/X"
 never tell the user such a note was deleted. If the spec says no scope is configured, tell the
 user that `NOTIZEN_API_TAG_SCOPE` is missing on the server.
 
+**Scanned documents.** The `/api/paperless/…` routes reach the user's paperless-ngx scans (search,
+OCR text, files), read-only and outside the tag scope — the spec says how. A `503` there means the
+integration is not configured on the server: tell the user, do not retry.
+
 ## Always
 
 - Report every note or todo you created or changed: title, tag or column, and id.

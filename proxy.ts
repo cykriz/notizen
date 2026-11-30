@@ -4,6 +4,7 @@ import { LOGIN_PATH, SETUP_PATH } from '@/lib/pathConstants';
 import { isAuthEnabled } from '@/lib/users';
 import { resolveRequestAuth } from '@/lib/requestAuth';
 import { AUTH_VIA } from '@/lib/apiKeyConstants';
+import { PAPERLESS_API_PREFIX } from '@/lib/paperlessConstants';
 
 const PUBLIC_PREFIXES = [
   LOGIN_PATH,
@@ -72,7 +73,15 @@ export async function proxy(request: NextRequest) {
     return deny(request);
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  // No browser-side copy of a paperless document, JSON or file: route() handlers
+  // cannot set headers, so the one place for the whole prefix is here (same
+  // header-on-next() mechanism as the share path above).
+  if (pathname.startsWith(PAPERLESS_API_PREFIX)) {
+    response.headers.set('Cache-Control', 'no-store');
+  }
+
+  return response;
 }
 
 function deny(request: NextRequest): NextResponse {

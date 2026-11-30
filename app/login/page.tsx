@@ -26,8 +26,8 @@ export default function LoginPage() {
 
   useEffect(() => {
     clearLocalCaches();
-    // Second pass after the logout button's synchronous one, and the only pass
-    // that lands when the previous page was not yet controlled by the SW.
+    // Every session end (expired or cleared cookie) lands here, so this is where
+    // the user's cached pages go — controlled by the SW or not.
     void clearSwCachesWhenReady();
   }, []);
 

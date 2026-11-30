@@ -35,3 +35,18 @@ export function mediaKindForFilename(filename: string): MediaKind | null {
 export function isImageMime(mimeType: string): boolean {
   return mimeType.startsWith('image/');
 }
+
+// Raster images a browser may render inline on the notizen origin. Everything else
+// (HTML, SVG, unknown) is served as an attachment so it can never run as a page here.
+const INLINE_SAFE_MIMES: readonly string[] = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+
+/**
+ * The one rule for "may this Content-Type render inline on our origin". Parameters
+ * (`; charset=…`) and case are ignored. PDF is an explicit opt-in: the paperless
+ * preview needs it, the public share route (which sends a CSP sandbox Chrome would
+ * refuse a PDF under) does not take it.
+ */
+export function isInlineSafeMime(contentType: string | null, { allowPdf = false }: { allowPdf?: boolean } = {}): boolean {
+  const type = (contentType ?? '').split(';')[0].trim().toLowerCase();
+  return INLINE_SAFE_MIMES.includes(type) || (allowPdf && type === 'application/pdf');
+}

@@ -4,17 +4,17 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSidebar } from '@/components/ui/sidebar';
+import { NOTES_PATH, TODOS_PATH } from '@/lib/pathConstants';
 import { cn } from '@/lib/utils';
 import { useData } from './dataContext';
-import { NAV_TABS, isTabActive } from './navTabs';
+import { isTabActive, navTab, type NavTab } from './navTabs';
 import { paletteStore } from './paletteStore';
 
-type NavTab = (typeof NAV_TABS)[number];
-
-// The bar is a fixed three-slot layout — tab, search, tab — so the tabs are named rather than
-// mapped. `satisfies` is the gate: AppSidebarHeader maps NAV_TABS and would absorb a third tab
-// silently, where this destructuring would just drop it. A third entry is a type error instead.
-const [notesTab, todosTab] = NAV_TABS satisfies readonly [NavTab, NavTab];
+// The bar is a fixed three-slot layout — tab, search, tab — so its two tabs are picked by href
+// rather than mapped. Every other tab ("Dokumente") is reached through the sidebar sheet, whose
+// header maps the visible tabs; on such a path neither bar tab is active.
+const notesTab = navTab(NOTES_PATH);
+const todosTab = navTab(TODOS_PATH);
 
 interface NavTabButtonProps {
   tab: NavTab;

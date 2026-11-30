@@ -26,4 +26,15 @@ describe('contentDisposition', () => {
     expect(value).toContain('filename="Über uns.pdf"');
     expect(value).toContain('filename*=UTF-8\'\'%C3%9Cber%20uns.pdf');
   });
+
+  test('characters beyond Latin-1 and control characters cannot break the header', () => {
+    for (const name of ['Rechnung – März.pdf', 'Beleg 10€.pdf', 'scan 📄.pdf', 'evil\r\nSet-Cookie: x.pdf']) {
+      const value = contentDisposition(name, { inline: true });
+      // Headers.set throws on a non-ByteString or CR/LF value — the bug this guards.
+      expect(() => new Headers({ 'Content-Disposition': value })).not.toThrow();
+      expect(value).toContain(`filename*=UTF-8''${encodeURIComponent(name)}`);
+    }
+
+    expect(contentDisposition('Rechnung – März.pdf', { inline: false })).toContain('filename="Rechnung _ März.pdf"');
+  });
 });

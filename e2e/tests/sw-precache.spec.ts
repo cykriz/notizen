@@ -205,9 +205,11 @@ test.describe('Service worker precache', () => {
     }
   });
 
-  test('after signing out /offline stays cached, the user pages do not', async ({ page }) => {
-    await page.getByRole('button', { name: 'Abmelden' }).click();
-    await page.waitForURL(/\/login/, { timeout: 15_000 });
+  test('once the session ends /offline stays cached, the user pages do not', async ({ page }) => {
+    // There is no logout button: a session ends by an expired or cleared cookie,
+    // and the next request lands on /login, whose mount purges the user pages.
+    await page.context().clearCookies();
+    await page.goto('/login');
 
     // The SW does the purge inside waitUntil, so poll for the end state.
     // /notes, /todos and the shell all embed the user's server-rendered list;

@@ -71,7 +71,10 @@ without trace.
 - When a missing type definition or API is needed, propose installing a proper package — never write manual shims or workarounds when a package exists. Update this file when adding a package.
 - Every imported package must be a **direct dependency** in `package.json` — never rely on transitive deps (they break in clean Docker installs)
 - Tags are hierarchical, slash-separated (e.g. `dev/python/fastapi`)
+- No logout in the UI (decided by the user): a session ends when its cookie expires or is cleared; the `/login` mount purges the SW page cache. Do not re-add a logout control without asking.
 - All features must work offline — the app is a PWA with a service worker; never assume server data is fresh or available
+  - Exception (decided by the user): the **"Dokumente"** view (paperless-ngx, `/documents`) is online-only, because it must keep **no second copy** of the documents anywhere. Offline it shows "Dokumente sind nur online verfügbar"; a cold offline load of a never-visited `/documents` gets the generic offline page. Mechanism: architecture `routes.md` § "paperless passthrough".
+- paperless env: `PAPERLESS_URL` + `PAPERLESS_TOKEN` (server-only; either unset = feature off).
 
 ## Style Rules
 

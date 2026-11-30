@@ -25,7 +25,8 @@ async function expectScopeFirst(page: Page): Promise<void> {
   await expect(rows.nth(2)).toContainText(LATER_TAG);
 
   // Exactly one divider in the tag panel, and it sits between the scope row and the next one.
-  const separator = page.locator('[data-sidebar="menu"] [data-sidebar="separator"]');
+  // Scoped to the menu that holds the folder rows: the header's tab menu has a divider of its own.
+  const separator = page.locator('[data-sidebar="menu"]:has(svg.lucide-folder) [data-sidebar="separator"]');
   await expect(separator).toHaveCount(1);
   const [line, first, second] = await Promise.all([separator, rows.nth(0), rows.nth(1)].map((l) => l.boundingBox()));
   expect(line?.y).toBeGreaterThan((first?.y ?? 0) + (first?.height ?? 0) - 1);
