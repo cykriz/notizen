@@ -83,6 +83,7 @@ those are in `references/ui.md`.
   (`lib/localCache.ts`, `lib/localCacheMerge.ts`, `lib/failedSyncQueue.ts`, `app/login/page.tsx`)
 - `lib/storedChoiceStore.ts` — `createStoredChoiceStore(key, values, fallback)`: a
   `useSyncExternalStore` store for one persisted choice (`viewStore`, `todosViewStore`, `noteFontStore`)
+- `lib/noteFontStore.ts` — the note font-size store (`useNoteFontSize`, `useNoteFontClassName`); one device choice for the note page and the public share view, so it lives outside `app/(app)/`
 - `lib/noteHeaderConstants.ts` — `PREVIEW_LABEL` of the note header's preview button, shared with its e2e spec
 - `lib/noteFontConstants.ts` — note font-size steps, one object with label + Tailwind class setting
   `--note-font-size` (fed into `--md-editor-font-size` in `app/custom-components.css`)

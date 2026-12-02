@@ -10,3 +10,8 @@ export async function boxOf(locator: Locator): Promise<{ x: number; y: number; w
 
   return box;
 }
+
+/** The element's computed font size, e.g. `'16px'`. */
+export async function fontSizeOf(locator: Locator): Promise<string> {
+  return await locator.evaluate((el) => getComputedStyle(el).fontSize);
+}

@@ -4,7 +4,9 @@ import path from 'path';
 import { TEST_NOTES_ROOT } from '../playwright.config';
 import { SHARES_DIR, SHARES_FILE } from '../../lib/constants';
 import type { ShareEntry } from '../../lib/fsSharesRegistry';
+import { NOTE_FONT_SIZE_LABEL, NOTE_FONT_SIZES } from '../../lib/noteFontConstants';
 import { createNote, deleteAllNotes, noteIdFromUrl } from './helpers';
+import { fontSizeOf } from './geometry';
 
 // Lives here rather than in helpers.ts: it reaches for the filesystem instead of the
 // browser, and only this spec needs it.
@@ -273,6 +275,31 @@ test.describe('Share note', () => {
     await expect(boxes.nth(1)).not.toHaveAttribute('tabindex', '0');
     await boxes.nth(1).click();
     await expect(boxes.nth(1)).toHaveAttribute('aria-checked', 'false');
+
+    await anonContext.close();
+  });
+
+  test('font size picker changes the rendered note and survives a reload', async ({ page, browser }) => {
+    await createNote(page, 'Schrift geteilt', 'Etwas Text');
+    const { url } = await createShareViaUI(page);
+
+    const anonContext = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+    });
+    const anonPage = await anonContext.newPage();
+    await anonPage.goto(url);
+    const preview = anonPage.locator('.wmde-markdown');
+    await expect(preview).toBeVisible();
+    // Negative control: without a choice the CSS fallback applies.
+    await expect.poll(() => fontSizeOf(preview)).toBe('16px');
+
+    await anonPage.getByRole('button', { name: NOTE_FONT_SIZE_LABEL }).click();
+    await anonPage.getByRole('button', { name: NOTE_FONT_SIZES.lg.label, exact: true }).click();
+    await expect.poll(() => fontSizeOf(preview)).toBe('18px');
+
+    await anonPage.reload();
+    await expect(preview).toBeVisible();
+    await expect.poll(() => fontSizeOf(preview)).toBe('18px');
 
     await anonContext.close();
   });

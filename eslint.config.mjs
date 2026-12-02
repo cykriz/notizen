@@ -119,6 +119,26 @@ const eslintConfig = defineConfig([
       "react/hook-use-state": "error",
     },
   },
+
+  // Guards direct imports only: the share segment and the font-size menu/store it shares
+  // with the app must not import from the authenticated area. Other shared modules the
+  // share view uses (components/, hooks/, lib/) are not covered transitively.
+  {
+    files: ["app/share/**", "components/NoteFontSizeMenu.tsx", "lib/noteFontStore.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "(^|/)\\(app\\)/",
+              message: "The public share view must not import from the authenticated area app/(app)/.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

@@ -1,14 +1,9 @@
-import { test, expect, type Locator } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { NOTE_FONT_SIZE_LABEL, NOTE_FONT_SIZES } from '../../lib/noteFontConstants';
 import { READ_ALOUD_START_LABEL } from '../../lib/ttsConstants';
 import { PREVIEW_LABEL } from '../../lib/noteHeaderConstants';
 import { PHONE_VIEWPORT, createNote, deleteAllNotes } from './helpers';
-import { boxOf } from './geometry';
-
-
-async function fontSizeOf(locator: Locator): Promise<string> {
-  return await locator.evaluate((el) => getComputedStyle(el).fontSize);
-}
+import { boxOf, fontSizeOf } from './geometry';
 
 test.describe('note header', () => {
   test.beforeEach(async ({ page }) => {

@@ -9,6 +9,9 @@ import { useColorMode } from '@/hooks/useColorMode';
 import { remarkLooseListGaps } from '@/lib/remarkLooseListGaps';
 import { ReadAloudControls } from '@/components/ReadAloudControls';
 import { READONLY_PREVIEW_COMPONENTS } from '@/components/PreviewCheckbox';
+import { NoteFontSizeMenu } from '@/components/NoteFontSizeMenu';
+import { useNoteFontClassName } from '@/lib/noteFontStore';
+import { cn } from '@/lib/utils';
 
 interface SharedNoteViewProps {
   title: string;
@@ -45,6 +48,7 @@ export function SharedNoteView({ title, content }: SharedNoteViewProps) {
   const previewScrollRef = useRef<HTMLDivElement>(null);
   // 'light' matches the data-color-mode attribute this view renders.
   const colorMode = useColorMode('light');
+  const fontClassName = useNoteFontClassName();
 
   const previewRemarkPlugins = useMemo(() => [remarkLooseListGaps], []);
 
@@ -72,6 +76,7 @@ export function SharedNoteView({ title, content }: SharedNoteViewProps) {
             {title}
           </h1>
           <ReadAloudControls getContent={getContent} title={title} />
+          <NoteFontSizeMenu />
           <Badge variant="secondary" className="shrink-0">
             Nur-Lese-Ansicht
           </Badge>
@@ -87,9 +92,11 @@ export function SharedNoteView({ title, content }: SharedNoteViewProps) {
             />
           </aside>
         )}
+        {/* The font class sits on the data-color-mode element: that rule reads
+            --note-font-size (app/custom-components.css). */}
         <div
           data-color-mode={colorMode}
-          className="w-full flex-1 min-w-0 min-h-0 flex flex-col"
+          className={cn('w-full flex-1 min-w-0 min-h-0 flex flex-col', fontClassName)}
         >
           <div ref={previewScrollRef} className="h-full overflow-y-auto overscroll-contain">
             {/* XSS gate: @uiw/react-markdown-preview overrides

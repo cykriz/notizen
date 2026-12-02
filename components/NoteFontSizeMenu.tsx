@@ -6,10 +6,16 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverArrow, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { NOTE_FONT_SIZE_IDS, NOTE_FONT_SIZE_LABEL, NOTE_FONT_SIZES } from '@/lib/noteFontConstants';
-import { NOTE_HEADER_ICON } from '../../sidebarIconStyles';
-import { noteFontStore, useNoteFontSize } from '../noteFontStore';
+import { noteFontStore, useNoteFontSize } from '@/lib/noteFontStore';
 
-export function NoteFontSizeMenu() {
+interface NoteFontSizeMenuProps {
+  /** Trigger sizing from the caller: the note header passes its touch-sized icon class;
+   *  the share view passes nothing and gets plain `icon-xs`, like its read-aloud button. */
+  triggerClassName?: string;
+}
+
+// Shared by the note header and the public share view.
+export function NoteFontSizeMenu({ triggerClassName }: NoteFontSizeMenuProps) {
   const size = useNoteFontSize();
   const [open, setOpen] = useState(false);
 
@@ -21,7 +27,7 @@ export function NoteFontSizeMenu() {
           variant="ghost"
           aria-label={NOTE_FONT_SIZE_LABEL}
           title={NOTE_FONT_SIZE_LABEL}
-          className={cn(NOTE_HEADER_ICON, { 'bg-accent': open })}
+          className={cn(triggerClassName, { 'bg-accent': open })}
         >
           <ALargeSmall />
         </Button>

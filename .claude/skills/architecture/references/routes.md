@@ -67,6 +67,7 @@ Every route method is declared through `route()` (`lib/apiRoute.ts`, `rawRoute()
 ## Share-Segment
 
 - `app/share/[token]/SharedNoteView.tsx` — public read-only note renderer
+- `app/share/**` must not import from `app/(app)/` — `no-restricted-imports` in `eslint.config.mjs` (direct imports only; the covered files are listed there). The font-size picker therefore uses the shared `NoteFontSizeMenu` / `noteFontStore`
 
 The segment overrides (`app/share/layout.tsx`, `error.tsx`, `not-found.tsx`) and the
 `loading.tsx` trap of the share page are in `references/pages.md`.

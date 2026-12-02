@@ -13,7 +13,7 @@ import type { Attachment } from '@/lib/fsNotes';
 import { TagInput } from './TagInput';
 import { PREVIEW_LABEL } from '@/lib/noteHeaderConstants';
 import { NOTE_HEADER_ICON } from '../../sidebarIconStyles';
-import { NoteFontSizeMenu } from './NoteFontSizeMenu';
+import { NoteFontSizeMenu } from '@/components/NoteFontSizeMenu';
 import { NoteActionsMenu } from './NoteActionsMenu';
 
 const COPY_KEY_NOTE_MD = 'note-md';
@@ -119,7 +119,7 @@ export const NoteHeader = memo(function NoteHeader({
               <Eye />
             </Button>
           )}
-          <NoteFontSizeMenu />
+          <NoteFontSizeMenu triggerClassName={NOTE_HEADER_ICON} />
           <Button
             onClick={handleCopy}
             size="icon-xs"

@@ -10,8 +10,7 @@ import { listAllTags } from '@/lib/tagTree';
 import { extractNoteId } from '@/lib/noteUtils';
 import type { Note } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { NOTE_FONT_SIZES } from '@/lib/noteFontConstants';
-import { useNoteFontSize } from '../noteFontStore';
+import { useNoteFontClassName } from '@/lib/noteFontStore';
 import { NoteEditor } from './NoteEditor';
 
 interface NotePageClientProps {
@@ -47,7 +46,7 @@ export function NotePageClient({
   noteId,
 }: NotePageClientProps) {
   const { getCachedNoteContent, notes, pulledNoteIds } = useData();
-  const fontSize = useNoteFontSize();
+  const fontClassName = useNoteFontClassName();
 
   // First render uses the server `noteId` so SSR and hydration always match.
   // After mount we reconcile against the address bar: for a shell-served page
@@ -132,7 +131,7 @@ export function NotePageClient({
   return (
     // `contents` keeps NoteEditor a direct flex child of the layout; the class only
     // carries --note-font-size down to the editor and preview.
-    <div className={cn('contents', NOTE_FONT_SIZES[fontSize].className)}>
+    <div className={cn('contents', fontClassName)}>
       <NoteEditor
         // NoteEditor seeds title/content into useState once, so pulled text only
         // becomes visible through a remount. Derived from the version cacheReducer
