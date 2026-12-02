@@ -183,7 +183,7 @@ function PathMenuRow({
   const indent = INDENT_BY_DEPTH[Math.min(depth, INDENT_BY_DEPTH.length - 1)];
 
   return (
-    // Touch height comes from .menu-row, so both popover menus agree on it.
+    // Touch height comes from .menu-row, so all popover menus agree on it.
     <Button variant="ghost" className="menu-row" title={title} onClick={onSelect}>
       {/* Neutral outline icon, not the filled TagFolderIcon of the navigation rows:
           this menu lists folders exclusively, and here the indent carries the

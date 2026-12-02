@@ -16,7 +16,8 @@ export interface UseShareInfoResult {
   pending: boolean;
   presetUpdated: boolean;
   error: string | null;
-  create: (preset: ShareExpiryPreset) => void;
+  // Resolves with the new record, or null when the op failed or was superseded.
+  create: (preset: ShareExpiryPreset) => Promise<ShareRecord | null>;
   revoke: () => void;
   changePreset: (preset: ShareExpiryPreset) => void;
 }
@@ -92,20 +93,21 @@ export function useShareInfo(noteId: string): UseShareInfoResult {
       opFn: () => Promise<T>,
       applyResult: (result: T) => void,
       errorMessage: string,
-    ) => {
+    ): Promise<T | null> => {
       const opId = ++latestOp.current;
       setError(null);
       // Async callback so useTransition's pending tracks the awaited op —
       // a sync callback that fires `.then` chains lets pending flip back
       // before the server-side write completes, allowing duplicate clicks.
-      startTransition(async () => {
+      const run = async (): Promise<T | null> => {
         try {
           const result = await opFn();
           if (opId !== latestOp.current) {
-            return;
+            return null;
           }
 
           applyResult(result);
+          return result;
         } catch (err) {
           console.error(err);
           if (opId === latestOp.current) {
@@ -116,14 +118,21 @@ export function useShareInfo(noteId: string): UseShareInfoResult {
           // Mid-response failures may have applied server-side; reconcile the
           // sidebar store so the badge doesn't lag behind reality.
           void sharedNotesStore.refresh();
+          return null;
         }
+      };
+
+      return new Promise<T | null>((resolve) => {
+        startTransition(async () => {
+          resolve(await run());
+        });
       });
     },
     [resyncFromServer],
   );
 
   const create = useCallback(
-    (preset: ShareExpiryPreset) => {
+    (preset: ShareExpiryPreset) =>
       runShareOp(
         () => upsertShareLinkAction(noteId, preset),
         (result) => {
@@ -131,13 +140,12 @@ export function useShareInfo(noteId: string): UseShareInfoResult {
           sharedNotesStore.upsert({ ...result, noteId });
         },
         'Teilen-Link konnte nicht erstellt werden.',
-      );
-    },
+      ),
     [noteId, runShareOp],
   );
 
   const revoke = useCallback(() => {
-    runShareOp(
+    void runShareOp(
       () => revokeShareLinkAction(noteId),
       () => {
         setInfo(null);
@@ -154,7 +162,7 @@ export function useShareInfo(noteId: string): UseShareInfoResult {
 
   const changePreset = useCallback(
     (preset: ShareExpiryPreset) => {
-      runShareOp(
+      void runShareOp(
         () => upsertShareLinkAction(noteId, preset),
         (result) => {
           setInfo(result);

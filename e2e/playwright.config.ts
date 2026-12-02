@@ -2,12 +2,14 @@ import { defineConfig, devices } from '@playwright/test';
 import path from 'path';
 import { PAPERLESS_STUB_PORT, PAPERLESS_STUB_TOKEN } from './paperlessStub';
 
+// Followed by the runner's PID; global-setup.ts sweeps roots whose PID is gone.
+export const TEST_NOTES_ROOT_PREFIX = '.test-notes-pw-';
 // Stabilize the notes-root path across Playwright processes: the runner and
 // each worker all evaluate this file, but have different PIDs. Storing the
 // computed path in an env var lets workers inherit the runner's value.
 const testNotesRoot =
   process.env.NOTIZEN_E2E_NOTES_ROOT ??
-  path.join(process.cwd(), `.test-notes-pw-${process.pid.toString()}`);
+  path.join(process.cwd(), `${TEST_NOTES_ROOT_PREFIX}${process.pid.toString()}`);
 process.env.NOTIZEN_E2E_NOTES_ROOT = testNotesRoot;
 
 export const TEST_NOTES_ROOT = testNotesRoot;
@@ -19,13 +21,15 @@ export const STORAGE_STATE = path.join(__dirname, '.auth', 'user.json');
 export const TEST_API_KEY = 'e2e-api-key-0123456789-abcdefghijklmnop';
 export const TEST_API_SCOPE = 'corpus';
 
-const isCI = (process.env.CI ?? '') !== '';
+export const IS_CI = (process.env.CI ?? '') !== '';
+// Exported so global-setup.ts can recognise a server this command left behind.
+export const WEB_SERVER_COMMAND = `bun run scripts/manage-users.ts add ${TEST_USER.username} ${TEST_USER.password} || true; bun --bun next build && bun --bun next start --port ${TEST_PORT.toString()}`;
 
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
-  forbidOnly: isCI,
-  retries: isCI ? 1 : 0,
+  forbidOnly: IS_CI,
+  retries: IS_CI ? 1 : 0,
   workers: 1,
   reporter: [['list'], ['html', { open: 'never', outputFolder: './playwright-report' }]],
   outputDir: './test-results',
@@ -60,10 +64,10 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: `bun run scripts/manage-users.ts add ${TEST_USER.username} ${TEST_USER.password} || true; bun --bun next build && bun --bun next start --port ${TEST_PORT.toString()}`,
+    command: WEB_SERVER_COMMAND,
     url: `http://localhost:${TEST_PORT.toString()}`,
     cwd: path.join(__dirname, '..'),
-    reuseExistingServer: !isCI,
+    reuseExistingServer: !IS_CI,
     env: {
       ...process.env,
       NOTES_ROOT: testNotesRoot,

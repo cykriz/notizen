@@ -88,8 +88,8 @@ export function NoteEditor({ note, allTags, notes }: NoteEditorProps) {
     onRequestDelete: handleRequestDelete,
   });
 
-  const handleTogglePreview = useCallback(() => {
-    setPreview((p) => (p === PREVIEW_EDIT ? PREVIEW_PREVIEW : PREVIEW_EDIT));
+  const handleShowPreview = useCallback(() => {
+    setPreview(PREVIEW_PREVIEW);
   }, []);
 
   const handleSwitchToEdit = useCallback(() => {
@@ -156,7 +156,7 @@ export function NoteEditor({ note, allTags, notes }: NoteEditorProps) {
         title={title}
         onTitleChange={handleTitleChange}
         preview={preview}
-        onTogglePreview={handleTogglePreview}
+        onShowPreview={handleShowPreview}
         getContent={getContent}
         outlineVisible={outlineVisible}
         onToggleOutline={handleToggleOutline}

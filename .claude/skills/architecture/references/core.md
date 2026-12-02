@@ -71,7 +71,7 @@ Curated, not complete — see `SKILL.md`. Components/hooks: `references/ui.md`.
 
 ### Helpers for TTS and client storage
 
-Consumed by `components/ReadAloudControls.tsx`, `hooks/useSpeech.ts`, `hooks/useSpeechVoices.ts` —
+Consumed by `hooks/useReadAloud.ts`, `hooks/useSpeech.ts`, `hooks/useSpeechVoices.ts` —
 those are in `references/ui.md`.
 
 - `lib/markdownToPlainText.ts` — markdown→plain text + sentence chunking for TTS
@@ -81,5 +81,10 @@ those are in `references/ui.md`.
   try (with site data blocked, even the bare property read throws), so no other file may touch
   `localStorage` directly — neither the preference stores/hooks nor the cache layer
   (`lib/localCache.ts`, `lib/localCacheMerge.ts`, `lib/failedSyncQueue.ts`, `app/login/page.tsx`)
+- `lib/storedChoiceStore.ts` — `createStoredChoiceStore(key, values, fallback)`: a
+  `useSyncExternalStore` store for one persisted choice (`viewStore`, `todosViewStore`, `noteFontStore`)
+- `lib/noteHeaderConstants.ts` — `PREVIEW_LABEL` of the note header's preview button, shared with its e2e spec
+- `lib/noteFontConstants.ts` — note font-size steps, one object with label + Tailwind class setting
+  `--note-font-size` (fed into `--md-editor-font-size` in `app/custom-components.css`)
 - `lib/paperless*.ts` — the paperless-ngx passthrough; rules in `routes.md` § "paperless passthrough"
 - `lib/mediaTypes.ts` — client-safe media detection (audio/video extensions) and `isInlineSafeMime`, the one rule for which Content-Types may render inline on the notizen origin (raster images; PDF only as the paperless preview's explicit opt-in)

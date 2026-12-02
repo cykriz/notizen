@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useCallback, useState } from 'react';
-import { Copy, Check, Eye, Pencil, List } from 'lucide-react';
+import { Copy, Check, Eye, List } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,7 +11,9 @@ import type { PreviewMode } from '@/lib/types';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import type { Attachment } from '@/lib/fsNotes';
 import { TagInput } from './TagInput';
-import { ReadAloudControls } from '@/components/ReadAloudControls';
+import { PREVIEW_LABEL } from '@/lib/noteHeaderConstants';
+import { NOTE_HEADER_ICON } from '../../sidebarIconStyles';
+import { NoteFontSizeMenu } from './NoteFontSizeMenu';
 import { NoteActionsMenu } from './NoteActionsMenu';
 
 const COPY_KEY_NOTE_MD = 'note-md';
@@ -21,7 +23,7 @@ interface NoteHeaderProps {
   title: string;
   onTitleChange: (title: string) => void;
   preview: PreviewMode;
-  onTogglePreview: () => void;
+  onShowPreview: () => void;
   getContent: () => string;
   outlineVisible: boolean;
   onToggleOutline: () => void;
@@ -37,7 +39,7 @@ export const NoteHeader = memo(function NoteHeader({
   title,
   onTitleChange,
   preview,
-  onTogglePreview,
+  onShowPreview,
   getContent,
   outlineVisible,
   onToggleOutline,
@@ -81,7 +83,7 @@ export const NoteHeader = memo(function NoteHeader({
         <TagInput tags={tags} allTags={allTags} onChange={onTagsChange} compact className="hidden md:flex min-w-0" />
 
         {tagsExpanded && (
-          <div className="absolute inset-y-0 left-0 right-12 z-10 flex items-center rounded-xl bg-card note-section-padding md:hidden">
+          <div className="absolute inset-y-0 left-0 right-14 z-10 flex items-center rounded-xl bg-card note-section-padding md:hidden">
             <TagInput
               tags={tags}
               allTags={allTags}
@@ -100,25 +102,38 @@ export const NoteHeader = memo(function NoteHeader({
             onClick={onToggleOutline}
             size="icon-xs"
             variant="ghost"
-            className={cn('hidden md:inline-flex', { 'bg-accent': outlineVisible })}
+            className={cn('hidden md:inline-flex', NOTE_HEADER_ICON, { 'bg-accent': outlineVisible })}
           >
             <List />
           </Button>
-          <Button onClick={onTogglePreview} size="icon-xs" variant="ghost">
-            {preview === PREVIEW_EDIT ? <Eye /> : <Pencil />}
-          </Button>
-          <ReadAloudControls getContent={getContent} title={title} />
+          {/* Preview → edit happens by tapping the note, so only the way back gets a button. */}
+          {preview === PREVIEW_EDIT && (
+            <Button
+              onClick={onShowPreview}
+              size="icon-xs"
+              variant="ghost"
+              aria-label={PREVIEW_LABEL}
+              title={PREVIEW_LABEL}
+              className={NOTE_HEADER_ICON}
+            >
+              <Eye />
+            </Button>
+          )}
+          <NoteFontSizeMenu />
           <Button
             onClick={handleCopy}
             size="icon-xs"
             variant="ghost"
             aria-label="Markdown kopieren"
             title="Markdown kopieren"
+            className={NOTE_HEADER_ICON}
           >
             {isCopied ? <Check /> : <Copy />}
           </Button>
           <NoteActionsMenu
             noteId={noteId}
+            getContent={getContent}
+            title={title}
             onFileUploaded={onFileUploaded}
             onInsertLinks={onInsertLinks}
             onExpandTags={() => {

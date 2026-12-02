@@ -20,19 +20,42 @@ export function ShareMenuView({ noteId }: { noteId: string }) {
   const origin = useClientMounted() ? window.location.origin : '';
   const { copiedKey, copy, reset: resetCopied } = useCopyToClipboard();
   const copied = copiedKey === COPY_KEY;
+  // The confirmation text stays for the rest of this mount; only the button icon flashes.
+  const [linkCopied, setLinkCopied] = useState(false);
+  const copyLink = useCallback(
+    (url: string | Promise<string>) => {
+      void copy(COPY_KEY, url).then((ok) => {
+        if (ok) {
+          setLinkCopied(true);
+        }
+      });
+    },
+    [copy],
+  );
 
   const { info, fetched, pending, presetUpdated, error, create, revoke, changePreset } = useShareInfo(noteId);
 
   const preset: ShareExpiryPreset = userPreset ?? info?.preset ?? DEFAULT_SHARE_EXPIRY;
   const shareUrl = info && origin !== '' ? buildShareUrl(origin, info.token) : '';
 
+  // Creating also copies the link. The URL exists only once the server answers, so
+  // the clipboard gets a promise right inside the click — Safari rejects a write
+  // that starts after an await, as outside the user gesture.
   const handleCreate = useCallback(() => {
-    create(preset);
-  }, [create, preset]);
+    const url = create(preset).then((record) => {
+      if (record === null) {
+        throw new Error('share link was not created');
+      }
+
+      return buildShareUrl(origin, record.token);
+    });
+    copyLink(url);
+  }, [copyLink, create, origin, preset]);
 
   const handleRevoke = useCallback(() => {
     revoke();
     resetCopied();
+    setLinkCopied(false);
   }, [revoke, resetCopied]);
 
   const handlePresetChange = useCallback(
@@ -51,8 +74,8 @@ export function ShareMenuView({ noteId }: { noteId: string }) {
       return;
     }
 
-    void copy(COPY_KEY, shareUrl);
-  }, [copy, shareUrl]);
+    copyLink(shareUrl);
+  }, [copyLink, shareUrl]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -76,6 +99,7 @@ export function ShareMenuView({ noteId }: { noteId: string }) {
         info={info}
         shareUrl={shareUrl}
         copied={copied}
+        linkCopied={linkCopied}
         pending={pending}
         presetUpdated={presetUpdated}
         error={error}

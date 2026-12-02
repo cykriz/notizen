@@ -107,12 +107,9 @@ export const MarkdownEditor = memo(
           return;
         }
 
-        const offset: number | null = getSourceOffsetFromClick(target);
-        if (offset === null) {
-          return;
-        }
-
-        pendingCursorPosRef.current = offset;
+        // No source offset (padding, empty space below the content) still enters
+        // edit mode — the cursor then lands at the end of the note.
+        pendingCursorPosRef.current = getSourceOffsetFromClick(target);
         onSwitchToEdit?.();
       },
       [onSwitchToEdit],

@@ -41,7 +41,7 @@ export function useSpeechVoices(supported: boolean): SpeechVoices {
     }
   }, [voiceURI]);
 
-  // Memoized so a title keystroke (which re-renders ReadAloudControls) doesn't
+  // Memoized so a title keystroke (which re-renders useReadAloud's host) doesn't
   // re-run the ranking; only recomputes when voices or the choice change.
   const voice = useMemo(() => selectGermanVoice(voices, voiceURI), [voices, voiceURI]);
 

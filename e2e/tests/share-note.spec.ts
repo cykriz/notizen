@@ -126,6 +126,21 @@ test.describe('Share note', () => {
     await anonContext.close();
   });
 
+  test('creating the link also copies it to the clipboard', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await createNote(page, 'Kopieren', 'Inhalt');
+    const { url } = await createShareViaUI(page);
+
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+    await expect(page.getByRole('button', { name: 'Link kopieren' }).locator('svg.lucide-check')).toBeVisible();
+    const status = page.getByRole('status');
+    await expect(status).toHaveText('Link in die Zwischenablage kopiert');
+    await expect(status.locator('svg.lucide-check')).toBeVisible();
+    // Stays after the button icon's flash is over.
+    await expect(page.getByRole('button', { name: 'Link kopieren' }).locator('svg.lucide-copy')).toBeVisible();
+    await expect(status).toHaveText('Link in die Zwischenablage kopiert');
+  });
+
   test('default expiry preset is 1 Woche', async ({ page }) => {
     await createNote(page, 'Presets', 'Inhalt');
     const { token } = await createShareViaUI(page);

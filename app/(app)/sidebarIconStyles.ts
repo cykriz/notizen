@@ -1,5 +1,6 @@
 // The icon controls of the sidebar — header row (nav tabs, sync indicator) and footer
-// ("Neue Notiz", folder, view, trash, selection). One rule for all of them: finger-sized
+// ("Neue Notiz", folder, view, trash, selection) — plus the note header's icon buttons,
+// which borrow the footer size (`NOTE_HEADER_ICON`). One rule for all of them: finger-sized
 // below lg, where the sidebar is a touch Sheet (`useIsMobile`), mouse-sized from lg.
 //
 // TS constants, not custom-components.css classes: every consumer merges them via
@@ -17,6 +18,11 @@ export const SIDEBAR_HEADER_ICON =
  *  40px square no longer needs and which would overlap its neighbours. */
 export const SIDEBAR_FOOTER_ICON =
   "size-10 after:inset-0 lg:size-6 [&_svg:not([class*='size-'])]:size-5 lg:[&_svg:not([class*='size-'])]:size-3";
+
+/** The note header's icon buttons: deliberately the same size as the sidebar footer icons, so
+ *  both toolbars read as one size on touch. Follows the sidebar's `lg` switch, not the header's
+ *  own `md` layout switch: 768–1023px is still a touch Sheet layout (`useIsMobile`). */
+export const NOTE_HEADER_ICON = SIDEBAR_FOOTER_ICON;
 
 /** Footer button with icon + text on a `sm` Button ("Papierkorb"): desktop keeps `sm`'s h-8 / 16px icon. */
 export const SIDEBAR_FOOTER_ACTION = "h-10 lg:h-8 [&_svg:not([class*='size-'])]:size-5 lg:[&_svg:not([class*='size-'])]:size-4";

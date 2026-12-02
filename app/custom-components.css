@@ -87,7 +87,10 @@
   --color-danger-fg: var(--destructive);
 
   --md-editor-font-family: var(--font-sans);
-  --md-editor-font-size: 16px;
+  /* --note-font-size comes from a Tailwind class on an ancestor (lib/noteFontConstants.ts).
+     Indirect on purpose: this rule is unlayered and sits on the editor wrapper itself, so a
+     layered utility setting --md-editor-font-size from outside would always lose. */
+  --md-editor-font-size: var(--note-font-size, 16px);
   --md-editor-line-height: 1.6;
   --md-editor-padding-block: 24px;
   --md-editor-padding-inline: max(24px, calc((100% - 48rem) / 2));
