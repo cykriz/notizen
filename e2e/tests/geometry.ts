@@ -15,3 +15,10 @@ export async function boxOf(locator: Locator): Promise<{ x: number; y: number; w
 export async function fontSizeOf(locator: Locator): Promise<string> {
   return await locator.evaluate((el) => getComputedStyle(el).fontSize);
 }
+
+/** The note font size the element resolves for its text: `--md-editor-font-size` on a
+ *  `[data-color-mode]` element, var-substituted. Readable before hydration, unlike the
+ *  client-only preview it feeds. */
+export async function noteFontVarOf(locator: Locator): Promise<string> {
+  return await locator.evaluate((el) => getComputedStyle(el).getPropertyValue('--md-editor-font-size').trim());
+}

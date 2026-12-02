@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Providers } from './providers';
+import { NOTE_FONT_SIZE_INIT_SCRIPT } from '@/lib/noteFontConstants';
 import './globals.css';
 
 export const viewport: Viewport = {
@@ -37,6 +38,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="de-DE" suppressHydrationWarning>
+      <head>
+        {/* Before first paint: the stored note font size, so the text does not jump at hydration. */}
+        <script dangerouslySetInnerHTML={{ __html: NOTE_FONT_SIZE_INIT_SCRIPT }} />
+      </head>
       <body className="font-sans antialiased">
         <Providers>{children}</Providers>
       </body>

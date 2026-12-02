@@ -5,7 +5,7 @@ import { TEST_NOTES_ROOT } from '../playwright.config';
 import { SHARES_DIR, SHARES_FILE } from '../../lib/constants';
 import type { ShareEntry } from '../../lib/fsSharesRegistry';
 import { NOTE_FONT_SIZE_LABEL, NOTE_FONT_SIZES } from '../../lib/noteFontConstants';
-import { createNote, deleteAllNotes, noteIdFromUrl } from './helpers';
+import { blockClientChunks, createNote, deleteAllNotes, noteIdFromUrl } from './helpers';
 import { fontSizeOf } from './geometry';
 
 // Lives here rather than in helpers.ts: it reaches for the filesystem instead of the
@@ -300,6 +300,41 @@ test.describe('Share note', () => {
     await anonPage.reload();
     await expect(preview).toBeVisible();
     await expect.poll(() => fontSizeOf(preview)).toBe('18px');
+
+    await anonContext.close();
+  });
+
+  test('font size applies before hydration, without client JavaScript', async ({ page, browser }) => {
+    await createNote(page, 'Schrift ohne JS', 'Etwas Text');
+    const { url } = await createShareViaUI(page);
+
+    // Explicit: test.use does not reach a manually created context. The share route never
+    // registers a SW, but a SW-served chunk would bypass page.route and make this pass vacuously.
+    const anonContext = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+      serviceWorkers: 'block',
+    });
+    const anonPage = await anonContext.newPage();
+    const preview = anonPage.locator('.wmde-markdown');
+
+    // Negative control: no stored choice means the 16px fallback, so 18px below can fail.
+    let chunks = await blockClientChunks(anonPage);
+    await anonPage.goto(url);
+    await expect(preview).toBeVisible();
+    expect(await fontSizeOf(preview)).toBe('16px');
+    expect(chunks.blocked(), 'no chunk was blocked — React may have started').toBeGreaterThan(0);
+    await chunks.unblock();
+
+    await anonPage.reload();
+    await anonPage.getByRole('button', { name: NOTE_FONT_SIZE_LABEL }).click();
+    await anonPage.getByRole('button', { name: NOTE_FONT_SIZES.lg.label, exact: true }).click();
+    await expect.poll(() => fontSizeOf(preview)).toBe('18px');
+
+    chunks = await blockClientChunks(anonPage);
+    await anonPage.reload();
+    await expect(preview).toBeVisible();
+    expect(await fontSizeOf(preview)).toBe('18px');
+    expect(chunks.blocked(), 'no chunk was blocked — React may have started').toBeGreaterThan(0);
 
     await anonContext.close();
   });

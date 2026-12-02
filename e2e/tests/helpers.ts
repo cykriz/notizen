@@ -180,3 +180,23 @@ export async function apiCreate(page: Page, path: string, data: Record<string, u
   expect(res.ok(), `POST ${path} failed: ${res.status().toString()}`).toBe(true);
   return ((await res.json()) as { id: string }).id;
 }
+
+const CLIENT_CHUNK = /_next\/static\/chunks\/.*\.js$/;
+
+/** Aborts every Next.js client JS chunk, so a reload paints the server HTML and React never
+ *  starts. `blocked()` is the guard against a vacuous pass: chunks served by a service worker
+ *  bypass page.route, so callers must also block service workers. */
+export async function blockClientChunks(page: Page): Promise<{ blocked: () => number; unblock: () => Promise<void> }> {
+  let blocked = 0;
+  await page.route(CLIENT_CHUNK, async (route) => {
+    blocked++;
+    await route.abort();
+  });
+
+  return {
+    blocked: () => blocked,
+    unblock: async () => {
+      await page.unroute(CLIENT_CHUNK);
+    },
+  };
+}

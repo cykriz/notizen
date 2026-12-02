@@ -80,12 +80,16 @@ those are in `references/ui.md`.
   `writeLocal` / `removeLocal` / `localStorageKeys` / `readStoredOneOf`. Every access sits inside a
   try (with site data blocked, even the bare property read throws), so no other file may touch
   `localStorage` directly — neither the preference stores/hooks nor the cache layer
-  (`lib/localCache.ts`, `lib/localCacheMerge.ts`, `lib/failedSyncQueue.ts`, `app/login/page.tsx`)
+  (`lib/localCache.ts`, `lib/localCacheMerge.ts`, `lib/failedSyncQueue.ts`, `app/login/page.tsx`).
+  **One exception:** `NOTE_FONT_SIZE_INIT_SCRIPT` (`lib/noteFontConstants.ts`) reads `localStorage`
+  directly — it is an inline `<head>` string that cannot import this module, so it carries its own try
 - `lib/storedChoiceStore.ts` — `createStoredChoiceStore(key, values, fallback)`: a
   `useSyncExternalStore` store for one persisted choice (`viewStore`, `todosViewStore`, `noteFontStore`)
-- `lib/noteFontStore.ts` — the note font-size store (`useNoteFontSize`, `useNoteFontClassName`); one device choice for the note page and the public share view, so it lives outside `app/(app)/`
+- `lib/noteFontStore.ts` — the note font-size store (`useNoteFontSize`); one device choice for the note page and the public share view, so it lives outside `app/(app)/`. Its `set` swaps the step class on `<html>`
 - `lib/noteHeaderConstants.ts` — `PREVIEW_LABEL` of the note header's preview button, shared with its e2e spec
 - `lib/noteFontConstants.ts` — note font-size steps, one object with label + Tailwind class setting
-  `--note-font-size` (fed into `--md-editor-font-size` in `app/custom-components.css`)
+  `--note-font-size` (fed into `--md-editor-font-size` in `app/custom-components.css`), plus
+  `NOTE_FONT_SIZE_INIT_SCRIPT`, derived from them: rendered in `app/layout.tsx`'s `<head>`, it puts the
+  stored step's class on `<html>` before first paint (no jump at hydration, also from the SW page cache)
 - `lib/paperless*.ts` — the paperless-ngx passthrough; rules in `routes.md` § "paperless passthrough"
 - `lib/mediaTypes.ts` — client-safe media detection (audio/video extensions) and `isInlineSafeMime`, the one rule for which Content-Types may render inline on the notizen origin (raster images; PDF only as the paperless preview's explicit opt-in)
