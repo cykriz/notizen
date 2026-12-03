@@ -133,11 +133,17 @@ export function renderAltPrompt(problem: string, tier: SearchTier): string {
   return [PROMPT_PREAMBLE, `Tier: ${tier}`, PROMPT_PROBLEM_START, problem, PROMPT_END].join('\n');
 }
 
+/** A search prompt the gate rendered: its tier and the `## Problem` text it carried. */
+export interface SearchFrame {
+  tier: SearchTier;
+  problem: string;
+}
+
 /**
- * The tier of a search prompt, or `null` when the prompt is not one the gate rendered. Anything outside
+ * The frame of a search prompt, or `null` when the prompt is not one the gate rendered. Anything outside
  * the frame — other than the fallback prefix — disqualifies it: that is where solution hints would go.
  */
-export function parseSearchPrompt(prompt: string | undefined): SearchTier | null {
+export function parseSearchPrompt(prompt: string | undefined): SearchFrame | null {
   let rest = prompt?.trim() ?? '';
 
   if (rest.startsWith(FALLBACK_PREFIX)) {
@@ -155,17 +161,20 @@ export function parseSearchPrompt(prompt: string | undefined): SearchTier | null
     return null;
   }
 
-  return tier[1] === SEARCH_TIER.SHORT ? SEARCH_TIER.SHORT : SEARCH_TIER.FULL;
+  const parsedTier = tier[1] === SEARCH_TIER.SHORT ? SEARCH_TIER.SHORT : SEARCH_TIER.FULL;
+
+  return { tier: parsedTier, problem: lines.slice(3, -1).join('\n').trim() };
 }
 
-/** What the gate needs from the transcript; indices are line positions, `-1` = not in this round. */
+/** What the gate needs from the transcript; indices are line positions, `-1` = none since the anchor
+ * and none carried over (`carryOverSearch`). */
 export interface RoundRuns {
   lastSearchIndex: number;
   lastSearchTier: SearchTier | null;
   lastReviewIndex: number;
 }
 
-/** Every step of the protocol that this round has not done yet; empty = the gate lets the call through. */
+/** Every protocol step not done since the anchor (or carried over); empty = the gate lets it through. */
 export function missingSteps(runs: RoundRuns, planText: string): MissingStep[] {
   if (problemSection(planText) === null) {
     return [MISSING_STEP.PROBLEM_SECTION];

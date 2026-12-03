@@ -2,8 +2,8 @@
 /**
  * Plan review gate — `PreToolUse` hook for `ExitPlanMode`.
  *
- * Blocks `ExitPlanMode` until this round has run a blind alternatives search, recorded its verdict in
- * the plan, and run the `plan-reviewer` subagent after it — handing the main agent the procedure from
+ * Blocks `ExitPlanMode` until a blind alternatives search ran on the current `## Problem` (this round,
+ * or an earlier one with the same text), the plan records its verdict, and `plan-reviewer` ran after it — handing the main agent the procedure from
  * `plan-review-protocol.md` as the deny reason. Reading the transcript lives in
  * `plan-review-transcript.ts`, reading the plan in `plan-review-plan.ts`.
  *
@@ -30,7 +30,7 @@ import {
   problemSection,
   renderAltPrompt,
 } from './plan-review-plan';
-import { roundReviewState } from './plan-review-round';
+import { carryOverSearch, roundReviewState } from './plan-review-round';
 import { type TranscriptLine, findPlanFilePath, parseTranscript } from './plan-review-transcript';
 
 const PROTOCOL_FILE = 'plan-review-protocol.md';
@@ -57,8 +57,8 @@ export type PlanFileCheck = (
 /**
  * The gate only fires when **both** proofs are missing — either one on its own lets the call through:
  *
- * - every protocol step **since the anchor** (start of the round): search, reviewer after it, verdict in
- *   the plan (`missingSteps`). This guarantees termination: patches after the review leave the runs
+ * - every protocol step **since the anchor** (start of the round): search (or `carryOverSearch`),
+ *   reviewer after it, verdict in the plan (`missingSteps`). This guarantees termination: patches after the review leave the runs
  *   untouched; only a patch that raises the required tier costs one more deny, search and review.
  * - the plan **was reviewed at some point and was not written during this round** — this guarantees
  *   correctness across rounds: when plan mode is re-entered, the previous round's plan file is still on
@@ -102,13 +102,13 @@ export function decide(
     return { kind: 'skip' };
   }
 
-  const missing = missingSteps(state, planText);
+  const problem = problemSection(planText);
+  const missing = missingSteps(carryOverSearch(state, problem), planText);
 
   if (missing.length === 0) {
     return { kind: 'skip' };
   }
 
-  const problem = problemSection(planText);
   const altPrompt = problem === null ? null : renderAltPrompt(problem, planTier(planText));
 
   return { kind: 'deny', planFilePath, missing, altPrompt };

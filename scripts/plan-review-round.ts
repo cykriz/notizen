@@ -2,7 +2,7 @@
  * Where the current plan mode round begins, and what happened inside it. Built on the line-level readers
  * in `plan-review-transcript.ts`; the decision it feeds lives in `plan-review-gate.ts`.
  */
-import { type RoundRuns, parseSearchPrompt } from './plan-review-plan';
+import { type RoundRuns, type SearchFrame, parseSearchPrompt } from './plan-review-plan';
 import {
   type ContentPart,
   type TranscriptLine,
@@ -64,6 +64,10 @@ export interface RoundReviewState extends RoundRuns {
   everReviewed: boolean;
   /** Start of the current round; the plan file's mtime is compared against it. */
   roundStartTs: string | null;
+  /** The latest search from an earlier round, with its line index; see `carryOverSearch`. */
+  priorSearch: (SearchFrame & { index: number }) | null;
+  /** The latest reviewer start from an earlier round — proof that the prior search was used. */
+  priorReviewIndex: number;
 }
 
 /**
@@ -83,27 +87,51 @@ export function roundReviewState(lines: TranscriptLine[]): RoundReviewState {
     lastReviewIndex: -1,
     everReviewed: false,
     roundStartTs: anchorIndex < 0 ? null : lines[anchorIndex].timestamp ?? null,
+    priorSearch: null,
+    priorReviewIndex: -1,
   };
 
   for (let i = 0; i < lines.length; i++) {
     for (const part of agentStarts(lines[i])) {
       const isReviewer = part.input?.subagent_type === REVIEWER_AGENT;
-      const searchTier = isReviewer ? null : parseSearchPrompt(part.input?.prompt);
+      const search = isReviewer ? null : parseSearchPrompt(part.input?.prompt);
 
       state.everReviewed ||= isReviewer;
 
       if (i <= anchorIndex) {
+        state.priorSearch = search === null ? state.priorSearch : { ...search, index: i };
+        state.priorReviewIndex = isReviewer ? i : state.priorReviewIndex;
         continue;
       }
 
       if (isReviewer) {
         state.lastReviewIndex = i;
-      } else if (searchTier !== null) {
+      } else if (search !== null) {
         state.lastSearchIndex = i;
-        state.lastSearchTier = searchTier;
+        state.lastSearchTier = search.tier;
       }
     }
   }
 
   return state;
+}
+
+/**
+ * The search sees nothing but `## Problem`, so an earlier round's search still answers it while that
+ * section is unchanged — re-running it would only repeat the same blind input. Only a search a reviewer
+ * followed counts: a failed or `PROBLEM-INSUFFICIENT` run is never proven used. The reviewer itself is
+ * not carried over: it reads the whole plan, which this round may have changed.
+ */
+export function carryOverSearch(state: RoundReviewState, problem: string | null): RoundRuns {
+  const prior = state.priorSearch;
+
+  if (state.lastSearchIndex >= 0 || prior?.problem !== problem) {
+    return state;
+  }
+
+  if (state.priorReviewIndex < prior.index) {
+    return state;
+  }
+
+  return { ...state, lastSearchIndex: prior.index, lastSearchTier: prior.tier };
 }

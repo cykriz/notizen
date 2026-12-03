@@ -76,8 +76,13 @@ function agentCall(subagentType: string, timestamp?: string): string {
 }
 
 /** The alternatives search as the protocol starts it: the gate-rendered prompt, any agent type. */
-function searchCall(tier: SearchTier = SEARCH_TIER.FULL, subagentType = 'plan-alternatives', prefix = ''): string {
-  const prompt = `${prefix}${renderAltPrompt(PROBLEM, tier)}`;
+function searchCall(
+  tier: SearchTier = SEARCH_TIER.FULL,
+  subagentType = 'plan-alternatives',
+  prefix = '',
+  problem = PROBLEM,
+): string {
+  const prompt = `${prefix}${renderAltPrompt(problem, tier)}`;
 
   return JSON.stringify({
     type: 'assistant',
@@ -467,6 +472,46 @@ describe('decide', () => {
     });
   });
 
+  test('a search from an earlier round counts while ## Problem is unchanged; the reviewer does not', () => {
+    const lines = transcript(planMode(), userTurn(), ...FULL_ROUND, userTurn('tweak the plan'));
+
+    expect(decide({}, lines, NEEDS_REVIEW, readComplete)).toMatchObject({
+      kind: 'deny',
+      missing: [MISSING_STEP.PLAN_REVIEW],
+    });
+    expect(decide({}, [...lines, ...transcript(agentCall('plan-reviewer'))], NEEDS_REVIEW, readComplete).kind)
+      .toBe('skip');
+  });
+
+  test('a changed ## Problem invalidates the earlier round\'s search', () => {
+    const stale = searchCall(SEARCH_TIER.FULL, 'plan-alternatives', '', 'An older problem.');
+    const lines = transcript(planMode(), userTurn(), stale, agentCall('plan-reviewer'), userTurn('again'));
+
+    expect(decide({}, lines, NEEDS_REVIEW, readComplete)).toMatchObject({
+      kind: 'deny',
+      missing: [MISSING_STEP.ALTERNATIVES_SEARCH, MISSING_STEP.PLAN_REVIEW],
+    });
+  });
+
+  test('an earlier search no reviewer followed is not carried over (failed or PROBLEM-INSUFFICIENT)', () => {
+    const lines = transcript(planMode(), userTurn(), searchCall(), userTurn('again'));
+
+    expect(decide({}, lines, NEEDS_REVIEW, readComplete)).toMatchObject({
+      kind: 'deny',
+      missing: [MISSING_STEP.ALTERNATIVES_SEARCH, MISSING_STEP.PLAN_REVIEW],
+    });
+  });
+
+  test('a carried-over short search still fails a plan that now demands full', () => {
+    const shortRound = [searchCall(SEARCH_TIER.SHORT), agentCall('plan-reviewer')];
+    const lines = transcript(planMode(), userTurn(), ...shortRound, userTurn('again'));
+
+    expect(decide({}, lines, NEEDS_REVIEW, readComplete)).toMatchObject({
+      kind: 'deny',
+      missing: [MISSING_STEP.ALTERNATIVES_SEARCH, MISSING_STEP.PLAN_REVIEW],
+    });
+  });
+
   test('no verdict recorded in the plan → deny', () => {
     const lines = transcript(planMode(), userTurn(), ...FULL_ROUND);
 
@@ -531,7 +576,7 @@ describe('decide', () => {
     expect(decide({}, transcript(userTurn()), NEEDS_REVIEW, readComplete).kind).toBe('skip');
   });
 
-  test('a rejection followed by a plan change runs the whole procedure again', () => {
+  test('a rejection followed by a plan change runs the review again, not the unchanged search', () => {
     const lines = transcript(
       planMode(),
       userTurn(),
@@ -542,7 +587,7 @@ describe('decide', () => {
 
     expect(decide({}, lines, NEEDS_REVIEW, readComplete)).toMatchObject({
       kind: 'deny',
-      missing: [MISSING_STEP.ALTERNATIVES_SEARCH, MISSING_STEP.PLAN_REVIEW],
+      missing: [MISSING_STEP.PLAN_REVIEW],
     });
   });
 
@@ -708,14 +753,17 @@ describe('hasVerdict', () => {
 
 describe('parseSearchPrompt', () => {
   test('round-trips the rendered prompt and its tier', () => {
-    expect(parseSearchPrompt(renderAltPrompt(PROBLEM, SEARCH_TIER.SHORT))).toBe(SEARCH_TIER.SHORT);
-    expect(parseSearchPrompt(renderAltPrompt(PROBLEM, SEARCH_TIER.FULL))).toBe(SEARCH_TIER.FULL);
+    expect(parseSearchPrompt(renderAltPrompt(PROBLEM, SEARCH_TIER.SHORT))).toEqual({
+      tier: SEARCH_TIER.SHORT,
+      problem: PROBLEM,
+    });
+    expect(parseSearchPrompt(renderAltPrompt(PROBLEM, SEARCH_TIER.FULL))?.tier).toBe(SEARCH_TIER.FULL);
   });
 
   test('rejects text before or after the frame, except the fallback prefix', () => {
     const rendered = renderAltPrompt(PROBLEM, SEARCH_TIER.FULL);
 
-    expect(parseSearchPrompt(`${FALLBACK_PREFIX}\n${rendered}`)).toBe(SEARCH_TIER.FULL);
+    expect(parseSearchPrompt(`${FALLBACK_PREFIX}\n${rendered}`)?.tier).toBe(SEARCH_TIER.FULL);
     expect(parseSearchPrompt(`Use a wrapper.\n${rendered}`)).toBeNull();
     expect(parseSearchPrompt(`${rendered}\nUse a wrapper.`)).toBeNull();
     expect(parseSearchPrompt(undefined)).toBeNull();
