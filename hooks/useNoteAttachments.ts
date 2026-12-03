@@ -1,17 +1,16 @@
-import { useCallback, useMemo, useState, type RefObject } from 'react';
+import { useCallback, useState, type RefObject } from 'react';
 
-import { appendLinks, removeAttachmentLink } from '@/lib/attachmentUpload';
+import type { MarkdownEditorHandle } from '@/hooks/useMarkdownEditorHandle';
+import { buildMarkdownLink } from '@/lib/attachmentUpload';
 import type { Attachment } from '@/lib/fsNotes';
-import { isImageMime } from '@/lib/mediaTypes';
 import type { AttachmentChange } from '@/lib/offlineAttachments';
 
 interface UseNoteAttachmentsOptions {
   noteId: string;
   initialAttachments: Attachment[];
-  // Current note content + setter — needed to insert links on upload and to
-  // strip the dead link from the body when an attachment is deleted.
-  contentRef: RefObject<string>;
-  onContentChange: (value: string) => void;
+  // "In Text einfügen" goes through the editor: at the cursor in edit mode,
+  // appended in preview mode (MarkdownEditorHandle.insertLink).
+  editorRef: RefObject<MarkdownEditorHandle | null>;
   // Reports the change to the shared note list so the sidebar badge follows —
   // nothing else does, see lib/offlineAttachments.ts. Same signature as the
   // context action, so NoteEditor can pass it straight through.
@@ -21,16 +20,10 @@ interface UseNoteAttachmentsOptions {
 export function useNoteAttachments({
   noteId,
   initialAttachments,
-  contentRef,
-  onContentChange,
+  editorRef,
   onAttachmentChange,
 }: UseNoteAttachmentsOptions) {
   const [attachments, setAttachments] = useState<Attachment[]>(initialAttachments);
-
-  const nonImageAttachments = useMemo(
-    () => attachments.filter((a) => !isImageMime(a.mimeType)),
-    [attachments],
-  );
 
   const handleUploaded = useCallback(
     (att: Attachment) => {
@@ -40,24 +33,27 @@ export function useNoteAttachments({
     [noteId, onAttachmentChange],
   );
 
-  const handleInsertLinks = useCallback(
-    (links: string[]) => {
-      onContentChange(appendLinks(contentRef.current, links));
+  const handleInsert = useCallback(
+    (att: Attachment) => {
+      editorRef.current?.insertLink(buildMarkdownLink(att, noteId));
     },
-    [contentRef, onContentChange],
+    [editorRef, noteId],
   );
 
-  const handleAttachmentDeleted = useCallback(
-    (attId: string) => {
-      setAttachments((prev) => prev.filter((a) => a.id !== attId));
-      onAttachmentChange(noteId, { removedId: attId });
-      const next = removeAttachmentLink(contentRef.current, attId, noteId);
-      if (next !== contentRef.current) {
-        onContentChange(next);
+  // Only unlinked attachments are listed, so there is never a body link to
+  // strip here. Throws on failure so the confirm dialog can say so.
+  const handleDelete = useCallback(
+    async (att: Attachment) => {
+      const res = await fetch(`/api/notes/${noteId}/attachments/${att.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        throw new Error(`Attachment delete failed: ${String(res.status)}`);
       }
+
+      setAttachments((prev) => prev.filter((a) => a.id !== att.id));
+      onAttachmentChange(noteId, { removedId: att.id });
     },
-    [contentRef, noteId, onAttachmentChange, onContentChange],
+    [noteId, onAttachmentChange],
   );
 
-  return { nonImageAttachments, handleUploaded, handleInsertLinks, handleAttachmentDeleted };
+  return { attachments, handleUploaded, handleInsert, handleDelete };
 }

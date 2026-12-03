@@ -1,8 +1,7 @@
 import fs from 'fs/promises';
 import { v4 as uuidv4 } from 'uuid';
 import type { Note, NoteSummary } from './types';
-import { countVisibleAttachments, listAttachmentsBySlug } from './fsAttachments';
-import { deleteRemovedImages } from './fsImageCleanup';
+import { listAttachmentsBySlug } from './fsAttachments';
 import { byUpdatedAtDesc } from './utils';
 import {
   NotFoundError,
@@ -32,16 +31,15 @@ export {
 
 export async function listNotes(root: string): Promise<NoteSummary[]> {
   const summaries: NoteSummary[] = [];
-  for await (const { slug, data, content } of readNoteEntries(root)) {
-    const id = String(data.id);
+  for await (const { slug, data } of readNoteEntries(root)) {
     const attachments = await listAttachmentsBySlug(slug, root);
     summaries.push({
-      id,
+      id: String(data.id),
       slug,
       title: String(data.title),
       createdAt: String(data.createdAt),
       updatedAt: String(data.updatedAt),
-      attachmentCount: countVisibleAttachments(attachments, content, id),
+      attachmentCount: attachments.length,
       tags: parseTags(data.tags),
       pinned: parsePinned(data.pinned),
     });
@@ -70,7 +68,7 @@ export async function getNote(id: string, root: string): Promise<Note | null> {
     title: String(parsed.data.title),
     createdAt: String(parsed.data.createdAt),
     updatedAt: String(parsed.data.updatedAt),
-    attachmentCount: countVisibleAttachments(attachments, content, id),
+    attachmentCount: attachments.length,
     tags: parseTags(parsed.data.tags),
     pinned: parsePinned(parsed.data.pinned),
     content,
@@ -161,14 +159,16 @@ export async function updateNote(
 
     await fs.writeFile(noteMdPath(currentSlug, root), frontmatter, 'utf-8');
 
-    const attachments = await deleteRemovedImages(id, currentSlug, existing.content, newContent, root);
+    // A content change never deletes attachments: removing a link only unlinks
+    // the file, which the note's "Anhänge" list then shows.
+    const attachments = await listAttachmentsBySlug(currentSlug, root);
     return {
       id: existing.id,
       slug: currentSlug,
       title: newTitle,
       createdAt: existing.createdAt,
       updatedAt: now,
-      attachmentCount: countVisibleAttachments(attachments, newContent, id),
+      attachmentCount: attachments.length,
       tags: newTags,
       pinned: newPinned,
       content: newContent,

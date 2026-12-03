@@ -214,6 +214,24 @@ test.describe('Share note', () => {
     const pageRes = await anonContext.request.get(shareUrl);
     expect(pageRes.status()).toBe(200);
 
+    // The body never links the image, so the read-only "Anhänge" list shows it,
+    // pointing at the share route and offering no write action.
+    const anonPage = await anonContext.newPage();
+    await anonPage.goto(shareUrl);
+    const list = anonPage.getByRole('list', { name: 'Anhänge' });
+    const item = list.getByRole('listitem').filter({ hasText: 'dot.png' });
+    await expect(item).toBeVisible();
+    await expect(item.getByRole('img', { name: 'dot.png' })).toHaveAttribute(
+      'src',
+      `/share/${token}/attachments/${att.id}`,
+    );
+    await expect(item.getByRole('link', { name: 'Herunterladen' })).toHaveAttribute(
+      'href',
+      `/share/${token}/attachments/${att.id}`,
+    );
+    await expect(anonPage.getByRole('button', { name: 'In Text einfügen' })).toHaveCount(0);
+    await expect(anonPage.getByRole('button', { name: 'Anhang löschen' })).toHaveCount(0);
+
     await anonContext.close();
   });
 

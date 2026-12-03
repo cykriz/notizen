@@ -10,10 +10,17 @@ import { remarkLooseListGaps } from '@/lib/remarkLooseListGaps';
 import { ReadAloudControls } from '@/components/ReadAloudControls';
 import { READONLY_PREVIEW_COMPONENTS } from '@/components/PreviewCheckbox';
 import { NoteFontSizeMenu } from '@/components/NoteFontSizeMenu';
+import { AttachmentList } from '@/components/AttachmentList';
+import { shareAttachmentPath } from '@/lib/shareContent';
+import type { Attachment } from '@/lib/types';
 
 interface SharedNoteViewProps {
   title: string;
+  // Already share-rewritten (lib/shareContent.ts); unreferencedAttachments
+  // recognises the share URL form, so the list agrees with the note page.
   content: string;
+  attachments: Attachment[];
+  token: string;
 }
 
 // @uiw/react-markdown-preview overrides react-markdown's defaultUrlTransform
@@ -42,7 +49,7 @@ function safeUrlTransform(url: string): string {
   return SAFE_PROTOCOL_RE.test(url.slice(0, colon)) ? url : '';
 }
 
-export function SharedNoteView({ title, content }: SharedNoteViewProps) {
+export function SharedNoteView({ title, content, attachments, token }: SharedNoteViewProps) {
   const previewScrollRef = useRef<HTMLDivElement>(null);
   // 'light' matches the data-color-mode attribute this view renders.
   const colorMode = useColorMode('light');
@@ -52,6 +59,7 @@ export function SharedNoteView({ title, content }: SharedNoteViewProps) {
   const headings = useMemo(() => extractHeadings(content), [content]);
 
   const getContent = useCallback(() => content, [content]);
+  const hrefFor = useCallback((att: Attachment) => shareAttachmentPath(token, att.id), [token]);
 
   const handleHeadingClick = (_line: number, index: number) => {
     const previewEl = previewScrollRef.current?.querySelector('.wmde-markdown');
@@ -111,6 +119,8 @@ export function SharedNoteView({ title, content }: SharedNoteViewProps) {
           </div>
         </div>
       </div>
+      {/* Read-only: no onInsert/onDelete, so only download controls render. */}
+      <AttachmentList content={content} attachments={attachments} hrefFor={hrefFor} />
     </div>
   );
 }

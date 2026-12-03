@@ -31,7 +31,6 @@ interface NoteHeaderProps {
   allTags: string[];
   onTagsChange: (tags: string[]) => void;
   onFileUploaded: (attachment: Attachment) => void;
-  onInsertLinks: (links: string[]) => void;
 }
 
 export const NoteHeader = memo(function NoteHeader({
@@ -47,7 +46,6 @@ export const NoteHeader = memo(function NoteHeader({
   allTags,
   onTagsChange,
   onFileUploaded,
-  onInsertLinks,
 }: NoteHeaderProps) {
   const [tagsExpanded, setTagsExpanded] = useState(false);
   const { copiedKey, copy } = useCopyToClipboard();
@@ -135,7 +133,6 @@ export const NoteHeader = memo(function NoteHeader({
             getContent={getContent}
             title={title}
             onFileUploaded={onFileUploaded}
-            onInsertLinks={onInsertLinks}
             onExpandTags={() => {
               setTagsExpanded(true);
             }}

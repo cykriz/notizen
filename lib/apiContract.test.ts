@@ -111,7 +111,7 @@ const SKILL_RELIES_ON = [
   { where: 'info.description', text: 'Notes outside the scope answer 404' },
   { where: 'info.description', text: 'Every tag the key assigns is placed under the scope; tags a note already carries stay unchanged' },
   { where: 'PUT /api/notes/{id}', text: 're-apply the change to it and retry once' },
-  { where: 'PUT /api/notes/{id}', text: 'deletes that file permanently' },
+  { where: 'PUT /api/notes/{id}', text: 'never deleted by a content change' },
   { where: 'PUT /api/todos/{id}', text: 're-apply the change to it and retry once' },
   { where: 'POST /api/todos', text: '"inbox" = "Eingang", "do" = "Erledigen"' },
   { where: 'GET /api/todos', text: '"inbox" = "Eingang", "do" = "Erledigen"' },
@@ -202,7 +202,7 @@ describe('API contract', () => {
       delete spec.paths['/api/notes/{id}'].put.description;
       expect(missingGuidance(spec)).toEqual([
         'PUT /api/notes/{id} no longer says "re-apply the change to it and retry once"',
-        'PUT /api/notes/{id} no longer says "deletes that file permanently"',
+        'PUT /api/notes/{id} no longer says "never deleted by a content change"',
       ]);
     });
 

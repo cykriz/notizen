@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react';
-import type { MarkdownEditorHandle } from '@/components/MarkdownEditor';
+import type { MarkdownEditorHandle } from '@/hooks/useMarkdownEditorHandle';
 import { PREVIEW_EDIT } from '@/lib/constants';
 import type { PreviewMode } from '@/lib/types';
 

@@ -12,7 +12,7 @@ import {
   deleteAttachment,
 } from './fsNotes';
 import { attachmentDownloadPath } from './attachmentUpload';
-import { moveNoteToTrash, permanentlyDeleteNote, restoreNoteFromTrash } from './fsTrash';
+import { moveNoteToTrash, restoreNoteFromTrash } from './fsTrash';
 import { listAllTags } from './tagTree';
 
 describe('fsNotes', () => {
@@ -70,52 +70,36 @@ describe('fsNotes', () => {
     expect(await listNotes(testRoot)).toHaveLength(0);
   });
 
-  // The sidebar badge counts what the note shows: an image only while its link
-  // is in the body, since the editor list never shows images.
-  test('attachmentCount and disk follow the image links in the body', async () => {
-    const note = await createNote({ title: 'Badge Note', content: 'text' }, testRoot);
+  // Removing a link from the body only unlinks the file: the note's "Anhänge"
+  // list shows it again. Deletion is an explicit per-attachment action.
+  test('an update never removes attachments, whatever the body', async () => {
+    const note = await createNote({ title: 'Keep Files', content: 'text' }, testRoot);
     const image = await saveAttachment(note.id, new File(['img'], 'pic.png', { type: 'image/png' }), testRoot);
+    const file = await saveAttachment(note.id, new File(['doc'], 'doc.pdf', { type: 'application/pdf' }), testRoot);
+    const stored = async () => (await listAttachments(note.id, testRoot)).map((a) => a.id).sort();
     const countInList = async () => (await listNotes(testRoot)).find((n) => n.id === note.id)?.attachmentCount;
+    const expected = [image.id, file.id].sort();
 
-    // Unlinked image: on disk, invisible in the note.
-    expect(await countInList()).toBe(0);
-    expect((await getNote(note.id, testRoot))?.attachmentCount).toBe(0);
+    // Unlinked attachments count: every stored file is visible on the note page.
+    expect(await countInList()).toBe(2);
+    expect((await getNote(note.id, testRoot))?.attachmentCount).toBe(2);
 
-    const url = attachmentDownloadPath(note.id, image.id);
-    const linked = await updateNote(note.id, { content: `![pic.png](${url})` }, testRoot);
-    expect(linked.attachmentCount).toBe(1);
-    expect(await countInList()).toBe(1);
-    expect((await getNote(note.id, testRoot))?.attachmentCount).toBe(1);
+    const linkedBody = `![pic.png](${attachmentDownloadPath(note.id, image.id)})\n`
+      + `[doc.pdf](${attachmentDownloadPath(note.id, file.id)})`;
+    expect((await updateNote(note.id, { content: linkedBody }, testRoot)).attachmentCount).toBe(2);
 
-    // A plain link to the image counts too — the URL is the anchor.
-    expect((await updateNote(note.id, { content: `[pic.png](${url})` }, testRoot)).attachmentCount).toBe(1);
+    for (const content of ['text without links', '']) {
+      const updated = await updateNote(note.id, { content }, testRoot);
+      expect(updated.attachments.map((a) => a.id).sort()).toEqual(expected);
+      expect(updated.attachmentCount).toBe(2);
+      expect(await stored()).toEqual(expected);
+      expect(await countInList()).toBe(2);
+      await updateNote(note.id, { content: linkedBody }, testRoot);
+    }
 
-    // Another note linking the same URL keeps the file alive.
-    const other = await createNote({ title: 'Copy Note', content: `![pic.png](${url})` }, testRoot);
-    expect((await updateNote(note.id, { content: 'text' }, testRoot)).attachmentCount).toBe(0);
-    expect((await listAttachments(note.id, testRoot)).map((a) => a.id)).toEqual([image.id]);
-
-    // A trashed note still counts as a reference — it can be restored.
-    await updateNote(note.id, { content: `![pic.png](${url})` }, testRoot);
-    await moveNoteToTrash(other.id, testRoot);
-    await updateNote(note.id, { content: 'text' }, testRoot);
-    expect((await listAttachments(note.id, testRoot)).map((a) => a.id)).toEqual([image.id]);
-
-    // Removing the line with no other reference deletes the file from disk.
-    await updateNote(note.id, { content: `![pic.png](${url})` }, testRoot);
-    await permanentlyDeleteNote(other.id, testRoot);
-    expect((await updateNote(note.id, { content: 'text' }, testRoot)).attachments).toEqual([]);
-    expect(await listAttachments(note.id, testRoot)).toEqual([]);
-    expect(await countInList()).toBe(0);
-
-    // A fresh upload whose link has not been saved yet must survive a save.
-    const fresh = await saveAttachment(note.id, new File(['img'], 'new.png', { type: 'image/png' }), testRoot);
-    await updateNote(note.id, { content: 'text edited' }, testRoot);
-    expect((await listAttachments(note.id, testRoot)).map((a) => a.id)).toEqual([fresh.id]);
-
-    // Non-image files stay listed under the editor, link or not.
-    await saveAttachment(note.id, new File(['doc'], 'doc.pdf', { type: 'application/pdf' }), testRoot);
-    expect(await countInList()).toBe(1);
+    // A title change renames the folder; the files move with it.
+    await updateNote(note.id, { title: 'Keep Files Renamed', content: 'no links' }, testRoot);
+    expect(await stored()).toEqual(expected);
 
     await moveNoteToTrash(note.id, testRoot);
   });

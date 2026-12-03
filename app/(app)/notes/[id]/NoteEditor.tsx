@@ -1,7 +1,7 @@
 'use client';
 
-import { AttachmentList } from '@/components/AttachmentList';
-import { MarkdownEditor, type MarkdownEditorHandle } from '@/components/MarkdownEditor';
+import { MarkdownEditor } from '@/components/MarkdownEditor';
+import type { MarkdownEditorHandle } from '@/hooks/useMarkdownEditorHandle';
 import { useAutoSave } from '@/hooks/useAutoSave';
 import { useAutoShowOutline } from '@/hooks/useAutoShowOutline';
 import { useDraft } from '@/hooks/useDraft';
@@ -17,6 +17,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { DeleteNoteDialog } from '../../DeleteNoteDialog';
 import { useData } from '../../dataContext';
 import { NoteHeader } from './NoteHeader';
+import { NoteAttachments } from './NoteAttachments';
 import { SaveIndicator } from './SaveIndicator';
 import { NoteOutline, extractHeadings } from '@/components/NoteOutline';
 
@@ -118,15 +119,14 @@ export function NoteEditor({ note, allTags, notes }: NoteEditorProps) {
     [handleSavedReset, draftContent],
   );
 
-  const { nonImageAttachments, handleUploaded, handleInsertLinks, handleAttachmentDeleted } = useNoteAttachments({
+  const editorRef = useRef<MarkdownEditorHandle>(null);
+
+  const { attachments, handleUploaded, handleInsert, handleDelete } = useNoteAttachments({
     noteId: note.id,
     initialAttachments: note.attachments,
-    contentRef,
-    onContentChange: handleContentChange,
+    editorRef,
     onAttachmentChange: attachmentChanged,
   });
-
-  const editorRef = useRef<MarkdownEditorHandle>(null);
 
   useFocusOnEditMode({ editorRef, preview });
 
@@ -164,7 +164,6 @@ export function NoteEditor({ note, allTags, notes }: NoteEditorProps) {
         allTags={allTags}
         onTagsChange={handleTagsChange}
         onFileUploaded={handleUploaded}
-        onInsertLinks={handleInsertLinks}
       />
       <div className="relative flex flex-1 min-h-0 overflow-hidden">
         {outlineVisible && (
@@ -184,14 +183,13 @@ export function NoteEditor({ note, allTags, notes }: NoteEditorProps) {
         />
         <SaveIndicator saving={saving} saved={saved} />
       </div>
-      {nonImageAttachments.length > 0 && (
-        <AttachmentList
-          noteId={note.id}
-          attachments={nonImageAttachments}
-          onDeleted={handleAttachmentDeleted}
-          className="shrink-0 max-h-48 overflow-y-auto mx-2 mb-2 z-10 shadow-panel"
-        />
-      )}
+      <NoteAttachments
+        noteId={note.id}
+        content={deferredContent}
+        attachments={attachments}
+        onInsert={handleInsert}
+        onDelete={handleDelete}
+      />
       <DeleteNoteDialog noteId={note.id} noteTitle={title} open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} />
     </div>
   );

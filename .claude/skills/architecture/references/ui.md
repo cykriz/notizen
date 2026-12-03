@@ -12,7 +12,7 @@ Used from here too, but inventoried elsewhere by path class:
 
 | Component | Location |
 |---|---|
-| MarkdownEditor | `components/MarkdownEditor.tsx` — `[[` + Cmd+L for note linking |
+| MarkdownEditor | `components/MarkdownEditor.tsx` — `[[` + Cmd+L for note linking; imperative handle in `hooks/useMarkdownEditorHandle.ts` (incl. `insertLink`: at the cursor, appended in preview) |
 | MarkdownEditorToolbar | `components/MarkdownEditorToolbar.tsx` — editor toolbar |
 | MarkdownPreview | `components/MarkdownPreview.tsx` — rendered markdown view |
 | NoteLinkPicker | `components/NoteLinkPicker.tsx` — reusable note search dialog |
@@ -20,7 +20,9 @@ Used from here too, but inventoried elsewhere by path class:
 | NoteCommandItem | `components/NoteCommandItem.tsx` — one note row in a cmdk list, shared by NoteLinkPicker and CommandPalette |
 | InternalLink | `components/InternalLink.tsx` — internal note link renderer |
 | SyncStatusIndicator | `components/SyncStatusIndicator.tsx` — offline sync status |
-| AttachmentList | `components/AttachmentList.tsx` — display note attachments |
+| AttachmentList | `components/AttachmentList.tsx` — "Anhänge" section: takes body + all attachments and lists the unlinked ones (`unreferencedAttachments`); hidden when none. Optional `onInsert`/`onDelete` (absent on the share page = read-only); delete goes through ConfirmDeleteDialog |
+| AttachmentItem | `components/AttachmentItem.tsx` — one list entry: image thumbnail, inline video, audio popover; row with name, type, size, actions |
+| ConfirmDeleteDialog | `components/ConfirmDeleteDialog.tsx` — shared destructive-confirmation skeleton (cancel + destructive button, pending spinner, optional error line) |
 | NoteOutline | `components/NoteOutline.tsx` — heading-based outline, shared by editor and share view |
 | AppSidebar | `app/(app)/AppSidebar.tsx` — sidebar shell, double-click-to-create, swipe-back |
 | AppSidebarHeader | `app/(app)/AppSidebarHeader.tsx` — tabs (`visibleNavTabs`: Notizen/Aufgaben, plus Dokumente while paperless is configured; icon-only, label as tooltip + sr-only span; order Notizen, Dokumente, divider (`separatorBefore`), Aufgaben; every header and footer icon control — and the note header's icon buttons (`NOTE_HEADER_ICON`) — takes its size from `app/(app)/sidebarIconStyles.ts` — 40px squares / 20px icons below lg (touch sheet), desktop sizes from lg, "Neue Notiz" an icon square below lg; every tap, the active one too, pulls via `onTabClick` = `refreshFromServer`), sync indicator. No logout in the UI: a session ends by its cookie, and the `/login` mount purges the SW pages cache |
@@ -45,8 +47,8 @@ Used from here too, but inventoried elsewhere by path class:
 | TagBreadcrumb | `app/(app)/TagBreadcrumb.tsx` — the current folder's name plus its action. A 16rem sidebar cannot hold the path and a readable folder name at once, so the row shows only the leaf (full width, `title` carries the whole path) and the back button carries the path: with two or more targets (`ChevronsLeft`) it opens a Popover listing root + every ancestor for a direct jump, one level below root (`ChevronLeft`, root the only target) it jumps there itself instead of showing a one-row menu; rows are `h-11` below `md` for touch |
 | TagFolderIcon | `app/(app)/TagFolderIcon.tsx` — the icon of a tag-navigation row, shared by TagNavigation and CommandPalette's tag mode. Same icon for every row regardless of sub-tags; rationale in the file's header comment |
 | DataProvider | `app/(app)/DataProvider.tsx` — client-side data context |
-| DeleteNoteDialog | `app/(app)/DeleteNoteDialog.tsx` — note deletion confirmation |
-| DeleteTagFolderDialog | `app/(app)/DeleteTagFolderDialog.tsx` — tag folder deletion confirmation |
+| DeleteNoteDialog | `app/(app)/DeleteNoteDialog.tsx` — note deletion confirmation (on ConfirmDeleteDialog) |
+| DeleteTagFolderDialog | `app/(app)/DeleteTagFolderDialog.tsx` — tag folder deletion confirmation (on ConfirmDeleteDialog) |
 | FailedSyncDialog | `app/(app)/FailedSyncDialog.tsx` — the failed-sync inspector: lists every failed entry with title, folder, storage location, cause and content, plus per-entry open/retry/copy/discard. Owns the two-step "Alle verwerfen" confirmation in its footer (`FailedSyncFooter`), so there is no separate confirm dialog. Rows in `FailedSyncRow` / `FailedSyncRowDetails`, data via `useFailedSyncDetails`. Opened from SyncStatusIndicator (also while offline) and from the sync-fehler TagNavigation toolbar |
 | NoteListItem | `app/(app)/NoteListItem.tsx` — note list entry |
 | MobileBottomNav | `app/(app)/MobileBottomNav.tsx` — bottom tab bar with the round search button between the two tabs, the only pointer-driven way into the palette (`paletteStore.set(true)`). Every tab tap (active one too) pulls via `refreshFromServer`. `lg:hidden`, not `md:hidden`: that is where `useIsMobile` and the Sheet sidebar switch over, so between 768 and 1023px the bar used to be gone with nothing in its place |
@@ -89,7 +91,7 @@ Used from here too, but inventoried elsewhere by path class:
 | useSpeech | `hooks/useSpeech.ts` — Web Speech (system) engine: chunked utterances, keep-alive, rate |
 | useSpeechVoices | `hooks/useSpeechVoices.ts` — German system-voice list + persisted choice |
 | useNeuralSpeech | `hooks/useNeuralSpeech.ts` — Piper/vits-web neural engine (single-shot synth, OPFS model cache) |
-| useAttachmentUpload | `hooks/useAttachmentUpload.ts` — note attachment upload flow (hidden input + progress) |
+| useAttachmentUpload | `hooks/useAttachmentUpload.ts` — note attachment upload flow (hidden input + progress); attaches only, never writes a link into the body (drop/paste in the editor still does) |
 | SharedNotesEntry | `app/(app)/SharedNotesEntry.tsx` — sidebar entry + badge that opens the shared-notes dialog (online-only, hidden in todos view) |
 | SharedNotesDialog | `app/(app)/SharedNotesDialog.tsx` — list dialog for all of a user's active share links (open / copy / revoke) |
 | SharedNotesList | `app/(app)/SharedNotesList.tsx` — presentational list rendered inside the dialog |

@@ -1,5 +1,5 @@
 'use client';
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
+import { forwardRef, memo, useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { usePreviewCheckbox } from '@/hooks/usePreviewCheckbox';
 
@@ -12,6 +12,7 @@ import { editorBasicSetup, staticExtensions } from '@/components/markdownEditorS
 import { useColorMode } from '@/hooks/useColorMode';
 import { useFileDrop } from '@/hooks/useFileDrop';
 import { useLineTransform } from '@/hooks/useLineTransform';
+import { useMarkdownEditorHandle, type MarkdownEditorHandle } from '@/hooks/useMarkdownEditorHandle';
 import { useNoteLinkPicker } from '@/hooks/useNoteLinkPicker';
 import { PREVIEW_EDIT } from '@/lib/constants';
 import { getSourceOffsetFromClick } from '@/lib/previewClickToOffset';
@@ -20,7 +21,6 @@ import { remarkSourceOffset } from '@/lib/remarkSourceOffset';
 import { cn } from '@/lib/utils';
 import { indentMore } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { openSearchPanel } from '@codemirror/search';
 import { EditorView } from '@codemirror/view';
 import CodeMirror, { type ReactCodeMirrorRef, type ViewUpdate } from '@uiw/react-codemirror';
 
@@ -38,12 +38,6 @@ interface MarkdownEditorProps {
   onSwitchToEdit?: () => void;
 }
 
-export interface MarkdownEditorHandle {
-  scrollToLine: (line: number) => void;
-  focus: () => void;
-  openSearch: () => void;
-  getScrollContainer: () => HTMLElement | null;
-}
 
 export const MarkdownEditor = memo(
   forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(function MarkdownEditor(
@@ -54,7 +48,7 @@ export const MarkdownEditor = memo(
     const previewScrollRef = useRef<HTMLDivElement>(null);
     const cmRef = useRef<ReactCodeMirrorRef>(null);
     const viewRef = useRef<EditorView | null>(null);
-    const getView = () => cmRef.current?.view ?? null;
+    const getView = useCallback(() => cmRef.current?.view ?? null, []);
 
     const isEditing = preview === PREVIEW_EDIT;
     const pendingCursorPosRef = useRef<number | null>(null);
@@ -121,51 +115,11 @@ export const MarkdownEditor = memo(
       [markdownExtension, fileDropExtension, noteLinkExtension],
     );
 
-    useImperativeHandle(
-      ref,
-      () => ({
-        scrollToLine(line: number) {
-          const view = getView();
-          if (view) {
-            const doc = view.state.doc;
-            const lineObj = doc.line(Math.min(line + 1, doc.lines));
-            view.dispatch({
-              selection: { anchor: lineObj.from },
-              effects: EditorView.scrollIntoView(lineObj.from, { y: 'center' }),
-            });
-            view.focus();
-            return;
-          }
-
-          const previewEl = wrapperRef.current?.querySelector('.wmde-markdown');
-          if (!previewEl) {
-            return;
-          }
-
-          const headingCount = valueRef.current
-            .split('\n')
-            .slice(0, line)
-            .filter((l) => /^#{1,6}\s+/.test(l)).length;
-          const headings = previewEl.querySelectorAll('h1,h2,h3,h4,h5,h6');
-          if (headingCount < headings.length) {
-            headings[headingCount].scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
-        },
-        focus() {
-          getView()?.focus();
-        },
-        openSearch() {
-          const v = getView();
-          if (v) {
-            openSearchPanel(v);
-          }
-        },
-        getScrollContainer() {
-          return getView()?.scrollDOM ?? previewScrollRef.current;
-        },
-      }),
-      [],
-    );
+    const onChangeRef = useRef(onChange);
+    useEffect(() => {
+      onChangeRef.current = onChange;
+    }, [onChange]);
+    useMarkdownEditorHandle(ref, { getView, wrapperRef, previewScrollRef, valueRef, onChangeRef });
 
     const handleIndentMore = useCallback(() => {
       if (viewRef.current) {

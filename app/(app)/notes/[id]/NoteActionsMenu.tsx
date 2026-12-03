@@ -21,7 +21,6 @@ interface NoteActionsMenuProps {
   getContent: () => string;
   title: string;
   onFileUploaded: (attachment: Attachment) => void;
-  onInsertLinks: (links: string[]) => void;
   // Mobile-only: reveals the tag input overlay in the header.
   onExpandTags: () => void;
 }
@@ -48,7 +47,6 @@ export function NoteActionsMenu({
   getContent,
   title,
   onFileUploaded,
-  onInsertLinks,
   onExpandTags,
 }: NoteActionsMenuProps) {
   const [open, setOpen] = useState(false);
@@ -56,7 +54,6 @@ export function NoteActionsMenu({
   const { inputRef, progress, error, uploading, label, openPicker, handleChange } = useAttachmentUpload({
     noteId,
     onUploaded: onFileUploaded,
-    onInsertLinks,
   });
   // Lives here, not in the popover content: the speech hooks stop playback on
   // unmount, and the content unmounts whenever the menu closes.

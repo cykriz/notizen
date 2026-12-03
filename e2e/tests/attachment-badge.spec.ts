@@ -30,15 +30,13 @@ test.describe('Attachment badge', () => {
   // sidebar count stayed put. It LOOKED fixed whenever the body changed too, because
   // removing the markdown link triggers autosave and the PUT response carries the
   // server's freshly counted value. This test kills that crutch: the attachment is
-  // uploaded through the API, so no link is ever in the body, `removeAttachmentLink`
-  // finds nothing on delete, and no PUT happens — hence no waitForSave anywhere.
+  // uploaded through the API, so no link is ever in the body, deleting an unlinked
+  // attachment leaves the body alone, and no PUT happens — hence no waitForSave anywhere.
   test('deleting an attachment updates the badge without a note save', async ({ page }) => {
     await createNote(page, NOTE_TITLE, 'Inhalt ohne Anhang-Link.');
     const noteId = noteIdFromUrl(page.url());
 
     const uploadRes = await page.request.post(`/api/notes/${noteId}/attachments`, {
-      // Non-image is required: NoteEditor renders AttachmentList from
-      // nonImageAttachments only, so an image would have no delete button.
       multipart: {
         file: { name: 'hinweis.txt', mimeType: 'text/plain', buffer: Buffer.from('Hinweis') },
       },
@@ -51,8 +49,9 @@ test.describe('Attachment badge', () => {
     await expect(badgeFor(page, NOTE_TITLE)).toHaveText('1', { timeout: 15_000 });
 
     await page.getByRole('button', { name: 'Anhang löschen' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Endgültig löschen' }).click();
 
-    // The list unmounts with its last non-image attachment — that the row is gone
+    // The list unmounts with its last unlinked attachment — that the row is gone
     // is what says the DELETE landed rather than erroring out silently.
     await expect(page.getByRole('button', { name: 'Anhang löschen' })).toHaveCount(0);
     await expect(badgeFor(page, NOTE_TITLE)).toHaveCount(0, { timeout: 10_000 });

@@ -3,8 +3,7 @@ import type { Dirent } from 'fs';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import type { Attachment } from './types';
-import { ATT_ID_PATTERN, attachmentDownloadPath } from './attachmentUpload';
-import { isImageMime } from './mediaTypes';
+import { ATT_ID_PATTERN } from './attachmentUpload';
 import {
   NotFoundError,
   attachmentsDir,
@@ -67,22 +66,6 @@ export async function listAttachmentsBySlug(slug: string, root: string): Promise
   } catch {
     return [];
   }
-}
-
-/**
- * The sidebar count: what the note visibly has. Non-image files are listed
- * under the editor; an image shows only while its link is in the body, so an
- * image that was never linked (or predates deleteRemovedImages) no longer
- * counts. Any link form counts, since the download URL is the unique anchor.
- */
-export function countVisibleAttachments(
-  attachments: Attachment[],
-  content: string,
-  noteId: string,
-): number {
-  return attachments.filter(
-    (a) => !isImageMime(a.mimeType) || content.includes(attachmentDownloadPath(noteId, a.id)),
-  ).length;
 }
 
 export async function saveAttachment(

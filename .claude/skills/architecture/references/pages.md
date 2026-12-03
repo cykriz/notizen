@@ -6,7 +6,7 @@ Reference of the `architecture` skill. Loaded for changes to `page.tsx`, `layout
 
 - `app/(app)/layout.tsx` — Server component, fetches notes + todos, reads `isPaperlessEnabled()` (boolean to AppSidebar → header tabs), SidebarProvider + AppSidebar + SidebarInset
 - `app/(app)/notes/page.tsx` — Empty state + pinned tiles (PinnedNotesOverview)
-- `app/(app)/notes/[id]/page.tsx` — Note editor + attachments
+- `app/(app)/notes/[id]/page.tsx` — Note editor + "Anhänge" list of unlinked attachments (`NoteAttachments.tsx`, both modes)
 - `app/(app)/todos/page.tsx` — todo board (3 columns)
 - `app/(app)/documents/layout.tsx` — the one gate for `/documents/**`: `force-dynamic`, `notFound()` while `PAPERLESS_URL`/`PAPERLESS_TOKEN` are unset. Online-only by design (CLAUDE.md exception), not precached
 - `app/(app)/documents/page.tsx` — empty state ("Wähle ein Dokument aus"); the list is the sidebar (DocumentsSidebar)

@@ -47,5 +47,5 @@ export default async function SharePage({ params }: PageProps) {
 
   const content = rewriteAttachmentUrlsForShare(note.content, note.id, token);
 
-  return <SharedNoteView title={note.title} content={content} />;
+  return <SharedNoteView title={note.title} content={content} attachments={note.attachments} token={token} />;
 }

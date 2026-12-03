@@ -8,12 +8,14 @@ import type { Attachment } from '@/lib/fsNotes';
 interface UseAttachmentUploadParams {
   noteId: string;
   onUploaded: (attachment: Attachment) => void;
-  onInsertLinks: (links: string[]) => void;
 }
 
 // Encapsulates the note-attachment upload flow (hidden file input + progress),
 // keeping it out of the NoteActionsMenu JSX.
-export function useAttachmentUpload({ noteId, onUploaded, onInsertLinks }: UseAttachmentUploadParams) {
+// Uploads only attach: the files appear in the note's "Anhänge" list and are
+// linked into the body on demand ("In Text einfügen"). Drop/paste into the
+// editor is the positional gesture that still inserts links (useFileDrop).
+export function useAttachmentUpload({ noteId, onUploaded }: UseAttachmentUploadParams) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,8 +31,7 @@ export function useAttachmentUpload({ noteId, onUploaded, onInsertLinks }: UseAt
       setProgress({ fileIndex: 1, fileCount: list.length, fileName: list[0].name, percent: 0 });
       setError(null);
       try {
-        const { links, failed } = await uploadFiles(list, noteId, { onUploaded, onProgress: setProgress });
-        onInsertLinks(links);
+        const { failed } = await uploadFiles(list, noteId, { onUploaded, onProgress: setProgress });
         if (failed > 0) {
           setError(UPLOAD_FAILED_MESSAGE);
         }
@@ -42,7 +43,7 @@ export function useAttachmentUpload({ noteId, onUploaded, onInsertLinks }: UseAt
         e.target.value = '';
       }
     },
-    [noteId, onUploaded, onInsertLinks],
+    [noteId, onUploaded],
   );
 
   const openPicker = useCallback(() => {

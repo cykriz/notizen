@@ -32,9 +32,8 @@ async function pathExists(p: string): Promise<boolean> {
   }
 }
 
-// Stored-attachment count, unlike the active notes' countVisibleAttachments
-// (lib/fsAttachments.ts) not filtered by body links: no UI reads a trashed note's attachmentCount, and a
-// restored note is recounted by listNotes.
+// Stored-attachment count, the same rule as the active notes' attachmentCount
+// (lib/fsNotes.ts); a restored note is recounted by listNotes anyway.
 async function countTrashedAttachments(slug: string, root: string): Promise<number> {
   try {
     return (await readStoredAttachments(path.join(trashedNoteDir(slug, root), 'attachments'))).length;

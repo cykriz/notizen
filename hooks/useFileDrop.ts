@@ -1,19 +1,9 @@
 import { useState, useCallback, useRef, useEffect, useMemo, type RefObject } from 'react';
 import { EditorView } from '@codemirror/view';
 import type { Attachment } from '@/lib/fsNotes';
-import { appendLinks, uploadFiles, type UploadProgress } from '@/lib/attachmentUpload';
+import { uploadFiles, type UploadProgress } from '@/lib/attachmentUpload';
 import { isImageMime } from '@/lib/mediaTypes';
-
-function insertLinks(view: EditorView, links: string[]) {
-  if (links.length === 0) {
-    return;
-  }
-
-  const pos = view.state.selection.main.head;
-  const sep = pos > 0 && view.state.doc.sliceString(pos - 1, pos) !== '\n' ? '\n' : '';
-  const insertion = `${sep}${links.join('\n')}\n`;
-  view.dispatch({ changes: { from: pos, insert: insertion } });
-}
+import { insertLinksAtCursor, insertOrAppendLinks } from '@/lib/editorInsert';
 
 interface UseFileDropOptions {
   noteId?: string;
@@ -66,7 +56,7 @@ export function useFileDrop({ noteId, viewRef, onFileUploaded, wrapperRef, value
             onProgress: setUploadProgress,
           })
             .then(({ links }) => {
-              insertLinks(view, links);
+              insertLinksAtCursor(view, links);
             })
             .catch(() => {
               // Network error — insertion ignored
@@ -97,13 +87,10 @@ export function useFileDrop({ noteId, viewRef, onFileUploaded, wrapperRef, value
           onUploaded: notifyUploaded,
           onProgress: setUploadProgress,
         });
-        const view = viewRef.current;
-        if (view) {
-          // Edit mode: insert at the cursor.
-          insertLinks(view, links);
-        } else if (onChange && valueRef) {
-          // Preview mode: no editor view — append to the end of the content.
-          onChange(appendLinks(valueRef.current, links));
+        if (onChange && valueRef) {
+          insertOrAppendLinks(viewRef.current, valueRef.current, onChange, links);
+        } else if (viewRef.current) {
+          insertLinksAtCursor(viewRef.current, links);
         }
       } catch {
         // Network error — upload ignored

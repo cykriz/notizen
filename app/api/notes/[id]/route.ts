@@ -28,7 +28,8 @@ export const PUT = route({
   summary: 'Update a note; send X-Expected-UpdatedAt to detect concurrent edits',
   description:
     'On 409 the body carries the current note in serverVersion: re-apply the change to it and retry once. '
-    + 'Removing an attachment link from the content deletes that file permanently.',
+    + 'Attachments are never deleted by a content change; removing a link only unlinks the file. '
+    + 'Deleting an attachment is only possible in the app, not with an API key.',
   params: IdParams,
   headers: ExpectedVersionHeaders,
   body: UpdateNoteSchema,
