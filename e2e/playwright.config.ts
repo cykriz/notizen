@@ -79,6 +79,7 @@ export default defineConfig({
       PAPERLESS_URL: `http://localhost:${PAPERLESS_STUB_PORT.toString()}`,
       PAPERLESS_TOKEN: PAPERLESS_STUB_TOKEN,
     },
-    timeout: 90_000,
+    // The command includes a full `next build`, which is slower on a cold CI runner.
+    timeout: IS_CI ? 240_000 : 90_000,
   },
 });

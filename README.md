@@ -105,7 +105,7 @@ install above still uses `bunx`.
 
 ### Prerequisites
 
-- Docker with the **buildx** plugin on your machine (Docker Desktop includes it)
+- Docker with the **buildx** plugin on your machine (Docker Desktop includes it) — only for the manual deploy
 - Synology DSM 7.x with **Container Manager** (Docker) installed on the NAS
 - SSH access to the NAS
 - `scripts/deploy.env` — copy `scripts/deploy.env.example` and fill in your values
@@ -134,6 +134,49 @@ Optional flags:
 - `RECREATE_BUILDER=1 bun run deploy` — recreate the NAS BuildKit builder (after
   changing `NAS`/`NAS_PORT`, or to apply a new cache-GC config)
 - `PRUNE_CACHE=1 bun run deploy` — trim the NAS BuildKit cache to ~5 GB
+
+### Automatic deploy
+
+A push to `main` runs the full suite (lint, typecheck, unit, Playwright) on GitHub
+(`.github/workflows/ci.yml`). Only when it passes, the workflow fast-forwards the
+`production` branch to that commit. The NAS polls `production` and deploys it itself
+(`scripts/nas-pull-deploy.sh`): it downloads the commit's source as a tarball, builds the
+image locally and restarts the container via `scripts/nas-up.sh`. Nothing on the NAS
+accepts connections from GitHub, and the image never leaves the LAN. The local
+`pre-commit` hook runs no E2E.
+
+**One-time setup**
+
+1. Create the branch once: `git push origin main:production`.
+2. Copy `scripts/nas-pull-deploy.sh` and `scripts/buildkitd.toml` into `REMOTE_DIR` on the
+   NAS (re-copy the poller after changing it; `nas-up.sh` comes from the deployed commit).
+3. Pick the builder on the NAS (SSH, as root): `docker buildx version` must work — if not,
+   install the static buildx binary into `/root/.docker/cli-plugins/`. Then create a
+   NAS-local builder with the shared cache cap:
+   `docker buildx create --name notizen-local --driver docker-container --buildkitd-config REMOTE_DIR/buildkitd.toml`
+   and pass `BUILDER=notizen-local` below. (If `DOCKER_BUILDKIT=1 docker build` works with
+   the Dockerfile's cache mounts, `BUILDER` can stay unset — then cap the daemon's own
+   build cache to 5 GB in its config.)
+4. DSM → Control Panel → Task Scheduler → Create → Scheduled Task → User-defined script,
+   user `root`, every 5 minutes:
+   `REMOTE_DIR=/volume1/docker/notizen BUILDER=notizen-local sh /volume1/docker/notizen/nas-pull-deploy.sh`.
+   Enable "Send run details by email" + "only when the script terminates abnormally"
+   (DSM notification mail must be set up once).
+
+**When something fails**
+
+- Tests red: GitHub mails you; `production` stays where it was (`gh run watch` to follow live).
+- Build/restart on the NAS fails: one DSM mail per bad commit; the old container keeps
+  running. Retry the same commit with `rm REMOTE_DIR/.failed-sha`.
+- Network/GitHub outage: the poller silently retries on the next tick.
+- Is the NAS up to date? Compare `cat REMOTE_DIR/.deployed-sha` with
+  `git ls-remote origin production`.
+- After a force-push to `main`, `production` can no longer fast-forward — reset it by hand:
+  `git push --force origin main:production`.
+
+`bun run deploy` stays as the **emergency bypass**: it builds your local working tree
+without running the tests, so it is the one way untested code can reach the NAS. The
+poller leaves such a manual deploy alone until `production` moves again.
 
 ### How the build works
 

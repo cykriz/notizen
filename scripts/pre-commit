@@ -18,10 +18,6 @@ bun run typecheck
 echo "=== Pre-commit: unit tests ==="
 bun test
 
-# NOTE: E2E in pre-commit is intentional for now — ensures nothing ships broken.
-# npx (not bunx): Playwright's test runner needs Node.js module loading internals
-# for test.describe() globals — Bun's runtime doesn't support these hooks.
-echo "=== Pre-commit: e2e tests ==="
-npx playwright test --config e2e/playwright.config.ts
-
+# No E2E here: the browser suite runs on GitHub for every push to main
+# (.github/workflows/ci.yml) and gates the deploy. Run it locally with `bun run test:e2e`.
 echo "=== All checks passed ==="

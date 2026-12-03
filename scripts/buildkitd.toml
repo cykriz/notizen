@@ -1,0 +1,9 @@
+# BuildKit garbage collection for the NAS builders — the one place for the cache
+# cap. Used by scripts/deploy.sh (--buildkitd-config) and by the NAS-local builder
+# the automatic deploy uses (README › Automatic deploy). buildkitd ignores unknown
+# keys, so older BuildKit degrades gracefully. reservedSpace = always keep;
+# maxUsedSpace = GC prunes above this.
+[worker.oci]
+  gc = true
+  reservedSpace = "2GB"
+  maxUsedSpace = "5GB"

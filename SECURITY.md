@@ -28,7 +28,8 @@ In scope — the parts that guard someone else's notes:
 
 Out of scope:
 
-- The deploy scripts (`scripts/deploy.sh`) and any Synology/DSM configuration —
+- The deploy tooling (`scripts/deploy.sh`, `scripts/nas-pull-deploy.sh`, `scripts/nas-up.sh`,
+  `.github/workflows/ci.yml`) and any Synology/DSM configuration —
   these describe *my* setup and are not a product
 - Reverse-proxy, TLS, or network hardening of your own instance
 - Vulnerabilities in third-party dependencies — report those upstream
