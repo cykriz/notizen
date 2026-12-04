@@ -1,10 +1,12 @@
 import http from 'http';
 
-// A stand-in for paperless-ngx (only the read endpoints notizen calls), started by
-// global-setup. Runs under Playwright's Node runner, hence node:http, not Bun.serve.
+// A stand-in for paperless-ngx (the read endpoints notizen calls, plus post_document/),
+// started by global-setup. Runs under Playwright's Node runner, hence node:http, not Bun.serve.
 
 export const PAPERLESS_STUB_PORT = 3101;
 export const PAPERLESS_STUB_TOKEN = 'e2e-paperless-token';
+
+export const STUB_TASK = '0f1e2d3c-4b5a-4968-8776-655443322110';
 
 export const STUB_DOCS = [
   { id: 1, title: 'Stromrechnung März', original_file_name: 'strom.pdf', created: '2026-03-02', tags: [10], correspondent: 20, document_type: 30, page_count: 1, content: 'Stromrechnung OCR text' },
@@ -43,18 +45,40 @@ function file(req: http.IncomingMessage, res: http.ServerResponse, bytes: Buffer
     .end(bytes.subarray(start, end + 1));
 }
 
-function handle(req: http.IncomingMessage, res: http.ServerResponse): void {
-  if (req.method !== 'GET') {
-    json(res, 405, { detail: 'read-only stub' });
+/** post_document/: accepts only a lone `document` field, so a forwarded extra field fails the upload. */
+async function upload(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(chunk as Buffer);
+  }
+
+  const form = await new Request('http://stub/', { method: 'POST', headers: { 'content-type': req.headers['content-type'] ?? '' }, body: Buffer.concat(chunks) }).formData();
+  const keys = [...form.keys()];
+  if (keys.length !== 1 || !(form.get('document') instanceof File)) {
+    json(res, 400, { detail: `unexpected fields: ${keys.join(',')}` });
     return;
   }
 
+  json(res, 200, STUB_TASK);
+}
+
+function handle(req: http.IncomingMessage, res: http.ServerResponse): void {
   if (req.headers.authorization !== `Token ${PAPERLESS_STUB_TOKEN}`) {
     json(res, 401, { detail: 'Invalid token.' });
     return;
   }
 
   const url = new URL(req.url ?? '/', `http://localhost:${String(PAPERLESS_STUB_PORT)}`);
+  if (req.method === 'POST' && url.pathname === '/api/documents/post_document/') {
+    void upload(req, res);
+    return;
+  }
+
+  if (req.method !== 'GET') {
+    json(res, 405, { detail: 'method not allowed' });
+    return;
+  }
+
   const names = /^\/api\/(tags|correspondents|document_types)\/$/.exec(url.pathname);
   if (names !== null) {
     json(res, 200, { count: NAMES[names[1]].length, next: null, results: NAMES[names[1]] });

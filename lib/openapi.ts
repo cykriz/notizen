@@ -18,8 +18,8 @@ function describeScope(scope: string): string {
     scopeLine,
     'Todos are not scoped. Tags are hierarchical and slash-separated.',
     'Permanent deletes (trash, attachments) are not available with a key.',
-    'Scanned documents (/api/paperless/…) are a read-only passthrough to paperless-ngx: not tag-scoped, '
-      + 'visibility is governed by the paperless token; nothing is stored. They answer 503 while not configured.',
+    'Scanned documents (/api/paperless/…) are a live passthrough to paperless-ngx — reads plus one upload: not tag-scoped, '
+      + 'visibility is governed by the paperless token; nothing is stored. They answer 503 while not configured — tell the user, do not retry.',
   ].join('\n\n');
 }
 

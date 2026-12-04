@@ -1,6 +1,7 @@
 import { rawRoute } from '@/lib/apiRoute';
 import { RangeHeaders } from '@/lib/apiSchemas';
-import { paperlessGet, streamUpstream } from '@/lib/paperlessClient';
+import { paperlessGet } from '@/lib/paperlessClient';
+import { streamUpstream } from '@/lib/paperlessStream';
 import { DocumentFileQuery, DocumentVariantParams, PAPERLESS_RAW_ERRORS } from '@/lib/paperlessSchemas';
 import type { DocumentVariant } from '@/lib/types';
 import { PAPERLESS_VARIANT } from '@/lib/paperlessConstants';

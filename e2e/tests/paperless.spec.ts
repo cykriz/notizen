@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { TEST_API_KEY, TEST_PORT } from '../playwright.config';
-import { STUB_DOCS } from '../paperlessStub';
+import { STUB_DOCS, STUB_TASK } from '../paperlessStub';
 import { boxOf } from './geometry';
 import { goOffline, goOnline } from './helpers';
 
@@ -200,6 +200,14 @@ test.describe('paperless documents', () => {
 
       expect((await keyApi.get('/api/paperless/documents/999')).status()).toBe(404);
       expect((await keyApi.get('/api/paperless/documents/abc')).status()).toBe(400);
+
+      // Upload: an extra `tags` field is dropped — the stub rejects anything but a lone `document`.
+      const upload = await keyApi.post('/api/paperless/documents', {
+        multipart: { file: { name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }, tags: '99' },
+      });
+      expect(upload.status()).toBe(202);
+      expect(await upload.json()).toEqual({ task: STUB_TASK });
+      expect((await keyApi.post('/api/paperless/documents', { multipart: { tags: '99' } })).status()).toBe(400);
 
       const spec = (await (await keyApi.get('/api/openapi.json')).json()) as { paths: Record<string, unknown> };
       expect(Object.keys(spec.paths)).toEqual(expect.arrayContaining([

@@ -31,6 +31,7 @@ const KEY_OPERATIONS = [
   'POST /api/trash/{type}/{id}/restore',
   'GET /api/openapi.json',
   'GET /api/paperless/documents',
+  'POST /api/paperless/documents',
   'GET /api/paperless/documents/{id}',
   'GET /api/paperless/documents/{id}/{variant}',
 ];
@@ -118,6 +119,7 @@ const SKILL_RELIES_ON = [
   { where: 'GET /api/todos', text: 'true = done' },
   { where: 'PUT /api/todos/{id}', text: 'true = done' },
   { where: 'POST /api/notes/{id}/attachments', text: 'field "file"' },
+  { where: 'POST /api/paperless/documents', text: 'inbox tag' },
   { where: 'GET /api/notes/search', text: 'short hits' },
   { where: 'GET /api/notes/search', text: 'List mode: without q, up to `limit` notes on or under tag' },
 ];

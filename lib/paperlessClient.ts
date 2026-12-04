@@ -1,11 +1,9 @@
-import { NextResponse } from 'next/server';
-import type { z } from 'zod';
-import { contentDisposition } from './contentDisposition';
-import { isInlineSafeMime } from './mediaTypes';
-import { PAPERLESS_ERROR, PAPERLESS_TIMEOUT_MS, PAPERLESS_TOKEN_ENV, PAPERLESS_URL_ENV } from './paperlessConstants';
+import { z } from 'zod';
+import { PAPERLESS_ERROR, PAPERLESS_TIMEOUT_MS, PAPERLESS_UPLOAD_TIMEOUT_MS, PAPERLESS_TOKEN_ENV, PAPERLESS_URL_ENV } from './paperlessConstants';
 
-// The only module that knows the paperless URL and token. Read-only by construction:
-// paperlessGet has no method or body parameter. Every failure becomes a
+// The only module that knows the paperless URL and token. Reads go through paperlessGet,
+// which has no method or body parameter; the single write is paperlessUpload, fixed to
+// post_document/ with one `document` field. Every failure becomes a
 // PaperlessError with a fixed message — errorResponse (lib/apiHelpers.ts) echoes
 // err.message, so no upstream detail, URL or token can reach a response.
 
@@ -26,6 +24,15 @@ function getPaperlessConfig(): PaperlessConfig | null {
   const baseUrl = (process.env[PAPERLESS_URL_ENV] ?? '').trim().replace(/\/+$/, '');
   const token = (process.env[PAPERLESS_TOKEN_ENV] ?? '').trim();
   return baseUrl === '' || token === '' ? null : { baseUrl, token };
+}
+
+function requireConfig(): PaperlessConfig {
+  const config = getPaperlessConfig();
+  if (config === null) {
+    throw new PaperlessError(503, PAPERLESS_ERROR.OFF);
+  }
+
+  return config;
 }
 
 /** Whether the "Dokumente" view is offered. A boolean only — the config stays on the server. */
@@ -57,6 +64,22 @@ function upstreamError(status: number, notFoundMessage: string): PaperlessError 
   return status >= 400 && status !== 416 ? new PaperlessError(502, PAPERLESS_ERROR.UPSTREAM) : null;
 }
 
+/** fetch with a header timeout; `cache`/`redirect` are fixed for every call. */
+async function timedFetch(fetchImpl: typeof fetch, url: URL, init: RequestInit, timeoutMs: number, signal?: AbortSignal): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
+  try {
+    const abort = signal === undefined ? controller.signal : AbortSignal.any([signal, controller.signal]);
+    return await fetchImpl(url, { ...init, cache: 'no-store', redirect: 'error', signal: abort });
+  } catch {
+    throw new PaperlessError(502, PAPERLESS_ERROR.UNREACHABLE);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * GET `path` (starting with "/api/") from paperless. `cache: 'no-store'` keeps Next's
  * fetch cache from writing the body to disk; `redirect: 'error'` keeps an upstream
@@ -67,11 +90,7 @@ export async function paperlessGet(
   path: string,
   { search = {}, range, signal, timeoutMs = PAPERLESS_TIMEOUT_MS, notFoundMessage = PAPERLESS_ERROR.NOT_FOUND, fetchImpl = fetch }: GetOptions = {},
 ): Promise<Response> {
-  const config = getPaperlessConfig();
-  if (config === null) {
-    throw new PaperlessError(503, PAPERLESS_ERROR.OFF);
-  }
-
+  const config = requireConfig();
   const url = new URL(`${config.baseUrl}${path}`);
   for (const [key, value] of Object.entries(search)) {
     if (value !== undefined) {
@@ -86,20 +105,7 @@ export async function paperlessGet(
     headers.Range = range;
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => {
-    controller.abort();
-  }, timeoutMs);
-  let res: Response;
-  try {
-    const abort = signal === undefined ? controller.signal : AbortSignal.any([signal, controller.signal]);
-    res = await fetchImpl(url, { method: 'GET', headers, cache: 'no-store', redirect: 'error', signal: abort });
-  } catch {
-    throw new PaperlessError(502, PAPERLESS_ERROR.UNREACHABLE);
-  } finally {
-    clearTimeout(timer);
-  }
-
+  const res = await timedFetch(fetchImpl, url, { method: 'GET', headers }, timeoutMs, signal);
   const error = upstreamError(res.status, notFoundMessage);
   if (error !== null) {
     await res.body?.cancel();
@@ -117,14 +123,12 @@ export async function paperlessGet(
 export async function paperlessJson<S extends z.ZodType>(path: string, schema: S, options: GetOptions = {}): Promise<z.output<S>> {
   const timeout = AbortSignal.timeout(options.timeoutMs ?? PAPERLESS_TIMEOUT_MS);
   const signal = options.signal === undefined ? timeout : AbortSignal.any([options.signal, timeout]);
-  const res = await paperlessGet(path, { ...options, signal });
-  let data: unknown;
-  try {
-    data = await res.json();
-  } catch {
-    throw new PaperlessError(502, PAPERLESS_ERROR.UPSTREAM);
-  }
+  return await parseBody(await paperlessGet(path, { ...options, signal }), schema);
+}
 
+/** The JSON body parsed by `schema`; unreadable or mismatching is an upstream error, not a 500. */
+async function parseBody<S extends z.ZodType>(res: Response, schema: S): Promise<z.output<S>> {
+  const data: unknown = await res.json().catch(() => undefined);
   const parsed = schema.safeParse(data);
   if (!parsed.success) {
     throw new PaperlessError(502, PAPERLESS_ERROR.UPSTREAM);
@@ -133,58 +137,33 @@ export async function paperlessJson<S extends z.ZodType>(path: string, schema: S
   return parsed.data;
 }
 
-/** The file name in an upstream Content-Disposition (RFC 5987 `filename*` wins), or null. */
-export function dispositionFileName(header: string | null): string | null {
-  if (header === null) {
-    return null;
+/** A rejected file is the caller's 400; otherwise the GET rule, except a 404 has no document to name here. */
+function uploadError(status: number): PaperlessError {
+  if (status === 400) {
+    return new PaperlessError(400, PAPERLESS_ERROR.UNSUPPORTED_FILE);
   }
 
-  const extended = /filename\*\s*=\s*[^']*'[^']*'([^;]+)/i.exec(header);
-  if (extended !== null) {
-    try {
-      return decodeURIComponent(extended[1].trim());
-    } catch {
-      // Malformed percent-encoding: fall back to the plain parameter.
-    }
-  }
-
-  // A quoted value may contain `;` — read it as a quoted-string first, a token second.
-  const quoted = /filename\s*=\s*"((?:[^"\\]|\\.)*)"/i.exec(header);
-  if (quoted !== null) {
-    return quoted[1].replace(/\\(.)/g, '$1');
-  }
-
-  const token = /filename\s*=\s*([^;\s]+)/i.exec(header);
-  return token === null ? null : token[1];
+  const error = upstreamError(status, PAPERLESS_ERROR.UPSTREAM);
+  return error === null || error.status === 404 ? new PaperlessError(502, PAPERLESS_ERROR.UPSTREAM) : error;
 }
 
-// Upstream headers that pass through; everything else (Set-Cookie, Server, Vary …) is dropped.
-const PASS_HEADERS = ['Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges'] as const;
-
 /**
- * Streams the upstream body through unbuffered. Status (200/206/416) passes through;
- * Content-Disposition is always set and rebuilt (never copied), so a hostile file name
- * cannot break the header and an upstream HTML or SVG file can never render on the
- * notizen origin: `inline` is honoured only for PDF and raster images (isInlineSafeMime). Cache-Control:
- * no-store is set by proxy.ts for the whole prefix.
+ * Hands `file` to paperless's normal consumption (post_document/) and returns the task
+ * UUID. Only `document` is sent: paperless applies its own inbox tags and matching, as
+ * for a scan. The timeout spans the whole exchange — sending the file and reading the reply.
  */
-export function streamUpstream(upstream: Response, { inline, fallbackName }: { inline: boolean; fallbackName: string }): NextResponse {
-  const headers = new Headers({ 'X-Content-Type-Options': 'nosniff' });
-  for (const name of PASS_HEADERS) {
-    const value = upstream.headers.get(name);
-    if (value !== null) {
-      headers.set(name, value);
-    }
+export async function paperlessUpload(file: File, { fetchImpl = fetch }: Pick<GetOptions, 'fetchImpl'> = {}): Promise<string> {
+  const config = requireConfig();
+  const body = new FormData();
+  body.append('document', file, file.name);
+  const url = new URL(`${config.baseUrl}/api/documents/post_document/`);
+  // The outer signal also bounds parseBody; timedFetch's own timer is the same length and never fires first.
+  const signal = AbortSignal.timeout(PAPERLESS_UPLOAD_TIMEOUT_MS);
+  const res = await timedFetch(fetchImpl, url, { method: 'POST', headers: { Authorization: `Token ${config.token}` }, body }, PAPERLESS_UPLOAD_TIMEOUT_MS, signal);
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw uploadError(res.status);
   }
 
-  try {
-    const fileName = dispositionFileName(upstream.headers.get('Content-Disposition')) ?? fallbackName;
-    const asInline = inline && isInlineSafeMime(upstream.headers.get('Content-Type'), { allowPdf: true });
-    headers.set('Content-Disposition', contentDisposition(fileName, { inline: asInline }));
-    return new NextResponse(upstream.body, { status: upstream.status, headers });
-  } catch (err) {
-    // Never leave the upstream connection open behind a failed reply.
-    void upstream.body?.cancel();
-    throw err;
-  }
+  return await parseBody(res, z.string().min(1));
 }

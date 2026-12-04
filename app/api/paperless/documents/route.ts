@@ -1,5 +1,6 @@
 import { route } from '@/lib/apiRoute';
-import { paperlessJson } from '@/lib/paperlessClient';
+import { FileUploadForm } from '@/lib/apiSchemas';
+import { paperlessJson, paperlessUpload } from '@/lib/paperlessClient';
 import { PAPERLESS_ERROR, PAPERLESS_LIST_FIELDS, PAPERLESS_PAGE_SIZE_DEFAULT } from '@/lib/paperlessConstants';
 import { ErrorSchema } from '@/lib/entitySchemas';
 import { loadPaperlessNames, toPaperlessDocument } from '@/lib/paperlessNames';
@@ -8,6 +9,7 @@ import {
   nextPageNumber,
   PAPERLESS_JSON_ERRORS,
   PaperlessDocumentPageSchema,
+  PaperlessUploadSchema,
   UpstreamPageSchema,
 } from '@/lib/paperlessSchemas';
 
@@ -15,7 +17,7 @@ import {
 // rebuilt field by field from the parsed upstream page.
 export const GET = route({
   access: 'key',
-  summary: 'Search or list scanned paperless documents (read-only passthrough)',
+  summary: 'Search or list scanned paperless documents (live passthrough)',
   description:
     'Visibility is governed by paperless (the configured token), not by the notes tag scope. '
     + 'Without `query` the newest documents come first. Page with `page` until `next` is null.',
@@ -44,3 +46,16 @@ export const GET = route({
     results: page.results.map((doc) => toPaperlessDocument(doc, names)),
   });
 });
+
+// Upload into paperless's normal consumption, as a scan would arrive. Only the file is
+// forwarded; extra form fields are dropped by the schema, so the key cannot set tags,
+// owner or other metadata. Nothing is kept in notizen.
+export const POST = route({
+  access: 'key',
+  summary: 'Upload a document into paperless (multipart/form-data, field "file")',
+  description:
+    'Queues the file for paperless consumption (OCR, matching, workflows); paperless adds its configured inbox tag(s). '
+    + 'The reply carries the consumption task ID — the document is searchable once paperless has finished.',
+  form: FileUploadForm,
+  responses: { 202: PaperlessUploadSchema, 400: ErrorSchema.describe('Missing or unsupported file'), ...PAPERLESS_JSON_ERRORS },
+}, async ({ form, reply }) => reply(202, { task: await paperlessUpload(form.file) }));

@@ -1,6 +1,6 @@
 ---
 name: notizen-api
-description: Read and write the user's notes and todos in the Notizen app over its HTTP API with an API key, using curl in a shell only. Use when the user asks to remember something, capture a note or idea, add or tick off a todo, asks what their current todos are, looks something up in their notes, or wants their note inbox tidied up, or asks to run one of their skills stored as a note — e.g. "merk dir …", "leg ein To-do an", "was sind meine aktuellen To-dos?", "was hab ich zu X notiert?", "räum den Eingang auf", "führe Skill "Tagesplan" aus". Not for working on the app's own code.
+description: Gateway to the user's Notizen app over its HTTP API (curl only) — notes, todos, the user's own further skills stored as notes, and Paperless documents (search, read, upload). Use whenever the user wants any of these, e.g. "merk dir …", "was hab ich zu X notiert?", "was sind meine To-dos?", "räum den Eingang auf", "führe Skill X aus", "lade die Rechnung nach Paperless". Not for the app's own code.
 ---
 
 # Notizen API
@@ -77,9 +77,7 @@ a note, not a Claude skill). "Führe Skill X aus …" (or "starte Skill X", "/X"
 never tell the user such a note was deleted. If the spec says no scope is configured, tell the
 user that `NOTIZEN_API_TAG_SCOPE` is missing on the server.
 
-**Scanned documents.** The `/api/paperless/…` routes reach the user's paperless-ngx scans (search,
-OCR text, files), read-only and outside the tag scope — the spec says how. A `503` there means the
-integration is not configured on the server: tell the user, do not retry.
+**Paperless.** Documents (search, read, upload) go through the same API — the spec says how.
 
 ## Always
 

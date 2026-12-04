@@ -15,7 +15,7 @@ services:
       NOTIZEN_API_KEY: ${NOTIZEN_API_KEY:-}
       NOTIZEN_API_USER: ${NOTIZEN_API_USER:-}
       NOTIZEN_API_TAG_SCOPE: ${NOTIZEN_API_TAG_SCOPE:-corpus}
-      # Read-only paperless-ngx passthrough (README › paperless-ngx Documents). Real
+      # paperless-ngx passthrough, reads plus one upload (README › paperless-ngx Documents). Real
       # values in the NAS-side .env as well; either one empty = feature off.
       PAPERLESS_URL: ${PAPERLESS_URL:-}
       PAPERLESS_TOKEN: ${PAPERLESS_TOKEN:-}

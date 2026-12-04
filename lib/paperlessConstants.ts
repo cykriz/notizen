@@ -11,6 +11,8 @@ export const PAPERLESS_DOCUMENTS_API = `${PAPERLESS_API_PREFIX}documents`;
 
 // Until the upstream response headers arrive; a running body stream is not cut off.
 export const PAPERLESS_TIMEOUT_MS = 10_000;
+// The upload sends the whole file before paperless answers: a large scan over the NAS link needs longer.
+export const PAPERLESS_UPLOAD_TIMEOUT_MS = 120_000;
 // Tag / correspondent / document-type names only — never document data.
 export const PAPERLESS_NAMES_TTL_MS = 5 * 60_000;
 export const PAPERLESS_NAMES_PAGE_SIZE = 1000;
@@ -35,6 +37,7 @@ export const PAPERLESS_ERROR = {
   NOT_FOUND: 'Document not found',
   PAGE_NOT_FOUND: 'Page out of range',
   UPSTREAM: 'paperless answered with an error',
+  UNSUPPORTED_FILE: 'paperless rejected the file (unsupported type or empty)',
 } as const;
 
 // UI copy of the "Dokumente" view.

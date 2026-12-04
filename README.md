@@ -278,21 +278,26 @@ POST   /api/health                              # public reachability probe: { "
 ### paperless-ngx Documents
 
 With `PAPERLESS_URL` and `PAPERLESS_TOKEN` set, the app gets a **"Dokumente"** tab (search,
-inline PDF preview, download) and the API gains three read-only routes — documented in
+inline PDF preview, download) and the API gains three read routes and one upload — documented in
 `/api/openapi.json` like every other key route:
 
 ```
 GET /api/paperless/documents?query=&page=&page_size=&tag=   # search / newest first; { count, next, results }
 GET /api/paperless/documents/:id                            # metadata with resolved names + OCR text
 GET /api/paperless/documents/:id/:variant                   # thumb | preview | download (?original=true), Range-capable
+POST /api/paperless/documents  (multipart, field "file")    # queue for consumption, like a scan; 202 { task }
 ```
 
 - **Pure passthrough.** Every request goes to paperless live and is streamed back; notizen writes
   nothing to disk, the service worker never caches `/api/paperless/`, and every reply carries
   `Cache-Control: no-store`. Only tag/correspondent/type *names* are held in memory for 5 minutes.
-- **Read-only.** notizen only ever sends `GET` to paperless.
+- **One write: the upload.** Apart from `GET`, notizen sends exactly one request — `post_document/`
+  with the file as its only field. paperless consumes it like a scan (OCR, matching, workflows) and
+  adds every tag flagged as inbox tag; notizen sets no tag or other metadata, and keeps no copy.
+  Uploads are owned by the token's user and carry the source "API upload" — a workflow limited to
+  "Consume folder" will not fire for them.
 - **Permissions are paperless's.** Create a dedicated paperless user that may *view* exactly the
-  documents notizen should show, and use its token. notizen adds no permission layer of its own:
+  documents notizen should show (plus *add documents* for the upload), and use its token. notizen adds no permission layer of its own:
   every notizen user and the API key see the same documents, and `NOTIZEN_API_TAG_SCOPE` does
   not apply (it scopes notes only).
 - **Docker.** `localhost` inside the container is the container itself, so `docker-compose.yml`

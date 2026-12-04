@@ -91,3 +91,8 @@ export const PAPERLESS_RAW_ERRORS = {
   502: { contentType: 'application/json', description: 'paperless unreachable, or its token is misconfigured' },
   503: { contentType: 'application/json', description: 'paperless integration not configured' },
 } as const;
+
+// Reply of the upload: paperless queued the file; the document exists only once its task finishes.
+export const PaperlessUploadSchema = z.object({
+  task: z.string().describe('paperless consumption task UUID'),
+});

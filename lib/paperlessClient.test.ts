@@ -5,7 +5,8 @@ import path from 'path';
 import { errorResponse } from './apiHelpers';
 import { API_ROUTES } from './apiManifest';
 import { SW_BYPASS_API_PREFIXES } from './constants';
-import { dispositionFileName, PaperlessError, paperlessGet, paperlessJson, streamUpstream } from './paperlessClient';
+import { PaperlessError, paperlessGet, paperlessJson, paperlessUpload } from './paperlessClient';
+import { dispositionFileName, streamUpstream } from './paperlessStream';
 import { PAPERLESS_API_PREFIX, PAPERLESS_ERROR, PAPERLESS_TOKEN_ENV, PAPERLESS_URL_ENV } from './paperlessConstants';
 import { loadPaperlessNames, resetPaperlessNames, toPaperlessDocument } from './paperlessNames';
 import { DocumentIdParams, DocumentVariantParams, nextPageNumber, UpstreamDocumentSchema, UpstreamPageSchema } from './paperlessSchemas';
@@ -269,5 +270,40 @@ describe('paperless client', () => {
 
   test('PaperlessError keeps its status through errorResponse', () => {
     expect(errorResponse(new PaperlessError(404, PAPERLESS_ERROR.NOT_FOUND)).status).toBe(404);
+  });
+
+  const TASK = 'b7f0c9e2-1d3a-4f5e-8a6b-0c1d2e3f4a5b';
+  const scan = () => new File(['%PDF-1.4'], 'HUK Rechnung.pdf', { type: 'application/pdf' });
+
+  test('upload POSTs exactly one document field to post_document/ and returns the task', async () => {
+    const { calls, impl } = fakeFetch(() => Response.json(TASK));
+    expect(await paperlessUpload(scan(), { fetchImpl: impl })).toBe(TASK);
+    expect(calls[0].url.toString()).toBe(`${BASE}/api/documents/post_document/`);
+    expect(calls[0].init).toMatchObject({ method: 'POST', cache: 'no-store', redirect: 'error' });
+    expect(calls[0].init.headers).toMatchObject({ Authorization: `Token ${TOKEN}` });
+    const body = calls[0].init.body as FormData;
+    expect([...body.keys()]).toEqual(['document']);
+    expect((body.get('document') as File).name).toBe('HUK Rechnung.pdf');
+  });
+
+  test('upload while unconfigured → 503, without calling paperless', async () => {
+    process.env[PAPERLESS_URL_ENV] = '';
+    const { calls, impl } = fakeFetch(() => Response.json(TASK));
+    expect((await failure(paperlessUpload(scan(), { fetchImpl: impl }))).status).toBe(503);
+    expect(calls).toHaveLength(0);
+  });
+
+  test.each([
+    ['400', () => new Response(UPSTREAM_DETAIL, { status: 400 }), 400, PAPERLESS_ERROR.UNSUPPORTED_FILE],
+    ['403', () => new Response(UPSTREAM_DETAIL, { status: 403 }), 502, PAPERLESS_ERROR.TOKEN],
+    ['404', () => new Response(UPSTREAM_DETAIL, { status: 404 }), 502, PAPERLESS_ERROR.UPSTREAM],
+    ['unreachable', () => Promise.reject(new TypeError(`connect ECONNREFUSED ${BASE}`)), 502, PAPERLESS_ERROR.UNREACHABLE],
+    ['non-string body', () => Response.json({ detail: UPSTREAM_DETAIL }), 502, PAPERLESS_ERROR.UPSTREAM],
+    ['non-JSON body', () => new Response(UPSTREAM_DETAIL), 502, PAPERLESS_ERROR.UPSTREAM],
+  ] as const)('upload: upstream %s maps to a fixed message that leaks nothing', async (_name, reply, status, message) => {
+    const { impl } = fakeFetch(reply);
+    const result = await failure(paperlessUpload(scan(), { fetchImpl: impl }));
+    expect(result).toEqual({ status, body: JSON.stringify({ error: message }) });
+    expect(leaks(result.body)).toBe(false);
   });
 });

@@ -75,6 +75,8 @@ export const TrashTypeSchema = z.enum([SYNC_ENTITY.NOTE, SYNC_ENTITY.TODO], { me
 // `{id}` path segment, and the scope hook of route() for routes whose `{id}` is a
 // live note (lib/apiRoute.ts scopedNote).
 export const IdParams = z.object({ id: z.string() });
+// Multipart body of every upload route: one file under the key "file".
+export const FileUploadForm = z.object({ file: z.file({ message: "No file provided. Send as multipart/form-data with key 'file'" }) });
 export const liveNoteScope = { trashed: false, id: (p: { id: string }) => p.id };
 
 // A single-range `Range` header — the streaming routes (attachment download, paperless files).
