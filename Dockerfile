@@ -1,7 +1,12 @@
 # syntax=docker/dockerfile:1
 
+# Mirrors package.json `packageManager`, the single source (CI reads it there).
+# Docker cannot read package.json before FROM, hence this copy; bump both together —
+# scripts/bunVersion.test.ts fails when they differ.
+ARG BUN_VERSION=1.4.5
+
 # Stage 1: Install dependencies
-FROM oven/bun:1.3.9 AS deps
+FROM oven/bun:${BUN_VERSION} AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 # Cache mount: Bun keeps downloaded packages in the persistent NAS builder, so
@@ -11,7 +16,7 @@ RUN --mount=type=cache,target=/bun-cache \
     BUN_INSTALL_CACHE_DIR=/bun-cache bun install --frozen-lockfile
 
 # Stage 2: Build
-FROM oven/bun:1.3.9 AS builder
+FROM oven/bun:${BUN_VERSION} AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -32,7 +37,7 @@ RUN --mount=type=cache,target=/app/.next/cache \
     bun --bun node_modules/next/dist/bin/next build
 
 # Stage 3: Production runner
-FROM oven/bun:1.3.9-slim AS runner
+FROM oven/bun:${BUN_VERSION}-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

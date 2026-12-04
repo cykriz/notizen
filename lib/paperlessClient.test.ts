@@ -208,6 +208,24 @@ describe('paperless client', () => {
     expect(res.headers.get('Content-Disposition')).toContain("filename*=UTF-8''Rechnung%20%E2%80%93%20M%C3%A4rz.pdf");
   });
 
+  test('a file name decoded from a real fetch reply streams through (Bun 1.3.9 rejected it)', async () => {
+    // Only a header that went through fetch reproduces it — a `new Response` with literal headers does not.
+    const name = 'Hamburg – Behörde für Inneres.pdf';
+    const upstream = Bun.serve({
+      port: 0,
+      fetch: () => new Response('x', {
+        headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename*=utf-8''${encodeURIComponent(name)}` },
+      }),
+    });
+    try {
+      const res = streamUpstream(await fetch(upstream.url), { inline: true, fallbackName: 'document-1' });
+      expect(res.headers.get('Content-Disposition')).toBe(`inline; filename="Hamburg _ Behörde für Inneres.pdf"; filename*=UTF-8''${encodeURIComponent(name)}`);
+      await res.text();
+    } finally {
+      await upstream.stop(true);
+    }
+  });
+
   test('a name list that answers 404 leaves names unresolved instead of failing documents', async () => {
     const original = globalThis.fetch;
     globalThis.fetch = (() => Promise.resolve(new Response('nope', { status: 404 }))) as unknown as typeof fetch;
