@@ -221,6 +221,18 @@
   margin-top: 1.25em;
 }
 
+/* The editor embedded in the todo dialog: tighter padding, and the dialog's
+   bg-popover shows through (preview and mobile toolbar) instead of the page --background. */
+.todo-description [data-color-mode] {
+  --md-editor-padding-block: 12px;
+  --md-editor-padding-inline: 12px;
+}
+
+.todo-description [data-color-mode] .wmde-markdown,
+.todo-description [data-color-mode] [data-slot='markdown-toolbar'] {
+  background-color: transparent !important;
+}
+
 /* --- Markdown editor styles end --- */
 
 /* --- CodeMirror search panel --- */

@@ -98,6 +98,7 @@ Used from here too, but inventoried elsewhere by path class:
 | sharedNotesStore | `app/(app)/sharedNotesStore.ts` — `useSyncExternalStore` for current user's active shares (`refresh`, `upsert`, `removeByNoteId`); `refresh` is a `coalesceRuns` runner, the optimistic mutations `markDirty` it |
 | TodoBoard | `app/(app)/todos/TodoBoard.tsx` — 3-column grid |
 | TodoDialog | `app/(app)/todos/TodoDialog.tsx` — create/edit with note linking |
+| TodoDescriptionField | `app/(app)/todos/TodoDescriptionField.tsx` — description as a bounded `MarkdownEditor` with a preview/edit `ToggleGroup` |
 | TodoColumn | `app/(app)/todos/TodoColumn.tsx` — one board column |
 | useTodoColumnDrop | `app/(app)/todos/useTodoColumnDrop.ts` — the column's drag & drop state machine (highlight ring, drop position, the write a drop implies), split out of TodoColumn |
 | todoColumnStyles | `app/(app)/todos/todoColumnStyles.ts` — `todoColumns` metadata + per-column token classes, split out of TodoColumn |
@@ -106,8 +107,9 @@ Used from here too, but inventoried elsewhere by path class:
 
 ## Installed shadcn/ui Components
 
-button, card, input, dialog, textarea, badge, sidebar, separator, sheet, tooltip, skeleton, checkbox, select, command, popover, label, progress, collapsible
+button, card, input, dialog, textarea, badge, sidebar, separator, sheet, tooltip, skeleton, checkbox, select, command, popover, label, progress, collapsible, toggle-group
 
-`collapsible` is hand-written against the unified `radix-ui` package (like every
-other wrapper here) rather than added via `npx shadcn@latest add` — that would
-pull in a separate `@radix-ui/react-collapsible` dependency.
+`collapsible` and `toggle-group` are hand-written against the unified `radix-ui` package
+(like every other wrapper here) rather than added via `npx shadcn@latest add` — that would
+pull in separate `@radix-ui/react-*` dependencies. `toggle-group` inlines the item styles
+instead of importing them from a standalone `toggle` wrapper.

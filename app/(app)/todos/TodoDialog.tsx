@@ -5,10 +5,10 @@ import { Loader2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { LinkedNotesField } from './LinkedNotesField';
+import { TodoDescriptionField } from './TodoDescriptionField';
 import { useData } from '../dataContext';
 import { CANCEL_LABEL, CREATE_LABEL, QUADRANT } from '@/lib/constants';
 import { TODO_COLUMN, TODO_COLUMN_META, canEnterDo } from '@/lib/todoColumns';
@@ -87,7 +87,7 @@ export function TodoDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <form
           className="flex flex-col gap-4"
           onSubmit={(e) => {
@@ -107,14 +107,7 @@ export function TodoDialog({
                 setTitle(e.target.value);
               }}
             />
-            <Textarea
-              placeholder="Beschreibung (optional)…"
-              value={description}
-              onChange={(e) => {
-                setDescription(e.target.value);
-              }}
-              rows={3}
-            />
+            <TodoDescriptionField value={description} onChange={setDescription} notes={notes} />
             <div>
               <Label className="mb-1.5" htmlFor="todo-quadrant">
                 Spalte

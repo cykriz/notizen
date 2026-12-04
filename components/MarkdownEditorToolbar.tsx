@@ -16,6 +16,7 @@ export function MarkdownEditorToolbar({
 }: MarkdownEditorToolbarProps) {
   return (
     <div
+      data-slot="markdown-toolbar"
       className="flex md:hidden items-center gap-1 border-t px-2 py-1 shrink-0 bg-background"
       onMouseDown={(e) => {
         e.preventDefault();

@@ -36,12 +36,13 @@ interface MarkdownEditorProps {
   preview?: PreviewMode;
   notes?: NoteSummary[];
   onSwitchToEdit?: () => void;
+  placeholder?: string;
 }
-
 
 export const MarkdownEditor = memo(
   forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(function MarkdownEditor(
-    { value, onChange, noteId, onFileUploaded, preview = 'edit', notes, onSwitchToEdit },
+    { value, onChange, noteId, onFileUploaded, preview = 'edit', notes, onSwitchToEdit,
+      placeholder = 'Schreibe hier deine Notiz …' },
     ref,
   ) {
     const wrapperRef = useRef<HTMLDivElement>(null);
@@ -163,7 +164,7 @@ export const MarkdownEditor = memo(
             theme={colorMode === 'dark' ? 'dark' : 'light'}
             basicSetup={editorBasicSetup}
             className="flex-1 min-h-0"
-            placeholder="Schreibe hier deine Notiz …"
+            placeholder={placeholder}
           />
         ) : (
           <PreviewCheckboxContext.Provider value={checkboxCtx}>
