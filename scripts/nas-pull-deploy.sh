@@ -31,28 +31,22 @@ if [ ! -d "$REMOTE_DIR" ] || [ ! -w "$REMOTE_DIR" ]; then
   exit 1
 fi
 
-LOCK="$REMOTE_DIR/.deploy.lock"
-# A cold build takes ~7 min; only a lock older than 1 h is treated as left
-# behind by a reboot or killed task. A limit below the real build time would let
-# the next tick start a parallel build and delete the running build's $WORK.
-if [ -d "$LOCK" ] && [ -n "$(find "$LOCK" -maxdepth 0 -mmin +60 2>/dev/null)" ]; then
-  log "removing stale lock"
-  rmdir "$LOCK"
-fi
-if ! mkdir "$LOCK" 2>/dev/null; then
-  if [ -d "$LOCK" ]; then
-    exit 0 # another run is still building
-  fi
-  log "cannot create lock $LOCK" >&2
-  exit 1
-fi
+# A kernel lock instead of a time limit: it is held for as long as any process
+# keeps fd 9 open — including an orphaned `docker build` of a killed run — and
+# released on exit, SIGKILL and reboot alike, however long a build takes.
+# The file is never removed: a later run would lock a fresh inode while the
+# old one is still held, and two deploys would run at once.
+command -v flock >/dev/null || { log "flock not found" >&2; exit 1; }
+LOCK="$REMOTE_DIR/.deploy.flock"
+exec 9>>"$LOCK"
+flock -n 9 || exit 0 # another run is still deploying
 
 SHA=""
 STAGE="fetch"
 WORK="$REMOTE_DIR/.deploy-work"
 LOG="$REMOTE_DIR/deploy.log"
 LOGGING=""
-# Installed only after the lock is ours, so a losing run never removes it.
+# Installed only after the lock is ours, so a losing run never touches $WORK.
 on_exit() {
   status=$?
   rm -rf "$WORK"
@@ -66,7 +60,6 @@ on_exit() {
     exec 1>&3 2>&4
     cat "$LOG" || true
   fi
-  rmdir "$LOCK"
   exit "$status"
 }
 trap on_exit EXIT

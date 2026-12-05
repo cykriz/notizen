@@ -146,7 +146,10 @@ accepts connections from GitHub, and the image never leaves the LAN. The local
 
 1. Create the branch once: `git push origin main:production`.
 2. Copy `scripts/nas-pull-deploy.sh` into `REMOTE_DIR` on the NAS (re-copy it after
-   changing it; `nas-up.sh` comes from the deployed commit).
+   changing it; `nas-up.sh` comes from the deployed commit). Re-copy atomically — copy to
+   `nas-pull-deploy.sh.new`, then `mv` it over the old one: sh reads a running script as it
+   goes, and `mv` leaves a running deploy on the old file. The NAS needs `flock`
+   (`command -v flock`).
 3. DSM → Control Panel → Task Scheduler → Create → Scheduled Task → User-defined script,
    user `root`, every 5 minutes:
    `REMOTE_DIR=/volume1/docker/notizen sh /volume1/docker/notizen/nas-pull-deploy.sh`.
@@ -164,6 +167,10 @@ accepts connections from GitHub, and the image never leaves the LAN. The local
 - Build/restart on the NAS fails: one DSM mail per bad commit; the old container keeps
   running. Retry the same commit with `rm REMOTE_DIR/.failed-sha`.
 - Network/GitHub outage: the poller silently retries on the next tick.
+- A tick that finds a deploy still running exits silently, however long the build takes. A
+  reboot frees the lock (`REMOTE_DIR/.deploy.flock`, a kernel `flock`) by itself; a killed task
+  frees it once its orphaned build/restart processes have exited. Never delete that file; is a
+  deploy running? `flock -n REMOTE_DIR/.deploy.flock true` fails while one is.
 - Is the NAS up to date? Compare `cat REMOTE_DIR/.deployed-sha` with
   `git ls-remote origin production`.
 - After a force-push to `main`, `production` can no longer fast-forward — reset it by hand:
