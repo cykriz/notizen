@@ -33,3 +33,7 @@ export const SIDEBAR_FOOTER_ACTION_XS = "h-10 lg:h-6 [&_svg:not([class*='size-']
 /** "Neue Notiz" next to four footer icons: no room for its label in the 18rem sheet at 40px, so
  *  below lg it is one more icon square (label sr-only, see NotesSidebarFooter) — a label from lg. */
 export const SIDEBAR_FOOTER_CREATE = `${SIDEBAR_FOOTER_ACTION} max-lg:size-10 max-lg:flex-none max-lg:justify-center`;
+
+/** The tag breadcrumb's icon-xs buttons: keeps icon-xs's box and phone hit area, but draws the
+ *  icon at the 16px of the folder rows below it, so the header reads as part of the list. */
+export const SIDEBAR_BREADCRUMB_ICON = "[&_svg:not([class*='size-'])]:size-4";

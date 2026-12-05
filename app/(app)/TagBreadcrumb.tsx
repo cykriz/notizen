@@ -10,10 +10,13 @@ import {
   TAG_ROOT_LABEL,
   tagBreadcrumbJumpLabel,
 } from '@/lib/tagConstants';
-import { ancestorTagPaths, leafTagSegment } from '@/lib/tagTree';
-import { ChevronLeft, ChevronsLeft, CloudAlert, Folder, Trash2 } from 'lucide-react';
+import { ancestorTagPaths, leafTagSegment, parentTagPath } from '@/lib/tagTree';
+import { cn } from '@/lib/utils';
+import { ChevronLeft, ChevronsLeft, CloudAlert, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { DeleteTagFolderDialog } from './DeleteTagFolderDialog';
+import { SIDEBAR_BREADCRUMB_ICON } from './sidebarIconStyles';
+import { TagPathMenuRow } from './TagPathMenuRow';
 
 interface TagBreadcrumbProps {
   currentPath: string;
@@ -48,81 +51,92 @@ export function TagBreadcrumb({
   // gone cannot reappear by itself.
   const [openFor, setOpenFor] = useState('');
   const ancestors = ancestorTagPaths(currentPath);
-  // One level below root, the menu would hold a single row — a click in front of the
-  // click. The button jumps there itself instead, and the chevrons say which it is:
-  // one for the one step, two for a choice of several.
+  // One level below root, the menu would hold a single row — the same jump the
+  // one-level-up button already makes. So the menu (two chevrons) exists only when there
+  // is a choice of several; the one-step button (one chevron) is always there.
   const hasMenu = ancestors.length > 0;
-  const upLabel = hasMenu ? TAG_BREADCRUMB_UP_LABEL : TAG_BREADCRUMB_TO_ROOT_LABEL;
+  const parentPath = parentTagPath(currentPath);
+  const parentLabel = hasMenu ? tagBreadcrumbJumpLabel(parentPath) : TAG_BREADCRUMB_TO_ROOT_LABEL;
 
   const jumpTo = (path: string) => {
     setCurrentPath(path);
     setOpenFor('');
   };
 
-  // The same jump the menu's root row makes — one level below root the button *is* that
-  // row, so the two must not be able to drift apart.
-  const jumpToRoot = () => {
-    jumpTo('');
-  };
-
-  const upButton = (
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      // icon-xs carries its own enlarged hit area below md — see button.tsx. The open
-      // highlight rides on Radix's data-state, which only a popover trigger ever carries,
-      // so the direct-jump form needs no open state of its own to stay unhighlighted.
-      className="shrink-0 data-[state=open]:bg-accent"
-      aria-label={upLabel}
-      title={upLabel}
-      // Only the direct jump handles its own click; in the menu form the click belongs to
-      // PopoverTrigger, which composes its handler onto this element.
-      onClick={hasMenu ? undefined : jumpToRoot}
-    >
-      {hasMenu ? <ChevronsLeft /> : <ChevronLeft />}
-    </Button>
-  );
+  // Icons at the size of the folder rows below, so the header reads as part of the list.
+  const iconButtonClass = cn('shrink-0', SIDEBAR_BREADCRUMB_ICON);
 
   return (
-    <div className="flex min-w-0 items-center gap-1 overflow-hidden text-xs text-sidebar-foreground/70">
-      {hasMenu ? (
-        <Popover
-          open={openFor === currentPath}
-          onOpenChange={(open) => {
-            setOpenFor(open ? currentPath : '');
-          }}
-        >
-          <PopoverTrigger asChild>{upButton}</PopoverTrigger>
-          {/* Tag paths are free-form, so this list has no natural length limit. Radix can
+    <div className="flex min-w-0 items-center gap-1 overflow-hidden text-sidebar-foreground/70">
+      {/* Below md, icon-xs widens each hit area by 9px per side (button.tsx). Between the two
+          chevrons those would overlap, so their facing sides stay flush (after:right-0 /
+          after:left-0) and the arrows can sit close; the outer sides keep the enlargement. */}
+      <div className="flex shrink-0 items-center gap-1">
+        {hasMenu && (
+          <Popover
+            open={openFor === currentPath}
+            onOpenChange={(open) => {
+              setOpenFor(open ? currentPath : '');
+            }}
+          >
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className={cn(iconButtonClass, 'data-[state=open]:bg-accent max-md:after:right-0')}
+                aria-label={TAG_BREADCRUMB_UP_LABEL}
+                title={TAG_BREADCRUMB_UP_LABEL}
+              >
+                <ChevronsLeft />
+              </Button>
+            </PopoverTrigger>
+            {/* Tag paths are free-form, so this list has no natural length limit. Radix can
               flip or shift the popover to fit but never scroll it, so without the cap the
               deepest ancestors of a very deep path fall off the screen unreachably. */}
-          <PopoverContent
-            align="start"
-            className="flex max-h-(--radix-popover-content-available-height) w-56 flex-col gap-1 overflow-y-auto p-1"
-          >
-            {/* Path order, so the menu reads like the path: root first, direct parent last. */}
-            <PathMenuRow label={TAG_ROOT_LABEL} onSelect={jumpToRoot} />
-            {ancestors.map((ancestor, i) => (
-              <PathMenuRow
-                key={ancestor.path}
-                label={ancestor.segment}
-                depth={i + 1}
-                // Two ancestors of one path can share a segment name; the full path
-                // in the tooltip is what tells them apart.
-                title={tagBreadcrumbJumpLabel(ancestor.path)}
+            <PopoverContent
+              align="start"
+              className="flex max-h-(--radix-popover-content-available-height) w-56 flex-col gap-1 overflow-y-auto p-1"
+            >
+              {/* Path order, so the menu reads like the path: root first, direct parent last. */}
+              <TagPathMenuRow
+                label={TAG_ROOT_LABEL}
                 onSelect={() => {
-                  jumpTo(ancestor.path);
+                  jumpTo('');
                 }}
               />
-            ))}
-          </PopoverContent>
-        </Popover>
-      ) : (
-        upButton
-      )}
+              {ancestors.map((ancestor, i) => (
+                <TagPathMenuRow
+                  key={ancestor.path}
+                  label={ancestor.segment}
+                  depth={i + 1}
+                  // Two ancestors of one path can share a segment name; the full path
+                  // in the tooltip is what tells them apart.
+                  title={tagBreadcrumbJumpLabel(ancestor.path)}
+                  onSelect={() => {
+                    jumpTo(ancestor.path);
+                  }}
+                />
+              ))}
+            </PopoverContent>
+          </Popover>
+        )}
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className={cn(iconButtonClass, { 'max-md:after:left-0': hasMenu })}
+          aria-label={parentLabel}
+          title={parentLabel}
+          onClick={() => {
+            jumpTo(parentPath);
+          }}
+        >
+          <ChevronLeft />
+        </Button>
+      </div>
 
-      {/* The full path is the tooltip, since the row itself no longer shows it. */}
-      <span className="sidebar-label font-medium text-sidebar-foreground" title={currentPath}>
+      {/* The full path is the tooltip, since the row itself no longer shows it. Text size
+          of the folder rows below (SidebarMenuButton's default size). */}
+      <span className="sidebar-label text-base font-medium text-sidebar-foreground md:text-sm" title={currentPath}>
         {leafTagSegment(currentPath)}
       </span>
 
@@ -131,7 +145,7 @@ export function TagBreadcrumb({
           variant="ghost"
           size="icon-xs"
           onClick={onOpenFailedSync}
-          className="shrink-0 text-destructive hover:text-destructive"
+          className={cn(iconButtonClass, 'text-destructive hover:text-destructive')}
           title={FAILED_SYNC_OPEN_LABEL}
         >
           <CloudAlert />
@@ -144,7 +158,7 @@ export function TagBreadcrumb({
             onClick={() => {
               setDeleteOpen(true);
             }}
-            className="shrink-0 text-destructive hover:text-destructive"
+            className={cn(iconButtonClass, 'text-destructive hover:text-destructive')}
             title={TAG_FOLDER_DELETE_LABEL}
           >
             <Trash2 />
@@ -158,38 +172,5 @@ export function TagBreadcrumb({
         </>
       )}
     </div>
-  );
-}
-
-// One small step per level, so the rows read as a tree without pushing the deep ones
-// off the popover. Spelled out rather than computed: Tailwind scans source text, so a
-// class built from a variable is never generated. Deeper paths keep the last step.
-const INDENT_BY_DEPTH = ['ml-0', 'ml-2', 'ml-4', 'ml-6', 'ml-8'] as const;
-
-/** One jump target in the path menu, indented by how deep its folder sits. */
-function PathMenuRow({
-  label,
-  title,
-  depth = 0,
-  onSelect,
-}: {
-  label: string;
-  title?: string;
-  depth?: number;
-  onSelect: () => void;
-}) {
-  // The indent rides on the icon, not on the button's padding: `has-[>svg]:px-2` from
-  // the size variant has :has() specificity and would outrank a plain pl-* here.
-  const indent = INDENT_BY_DEPTH[Math.min(depth, INDENT_BY_DEPTH.length - 1)];
-
-  return (
-    // Touch height comes from .menu-row, so all popover menus agree on it.
-    <Button variant="ghost" className="menu-row" title={title} onClick={onSelect}>
-      {/* Neutral outline icon, not the filled TagFolderIcon of the navigation rows:
-          this menu lists folders exclusively, and here the indent carries the
-          information. A tinted fill on every row would be weight without a statement. */}
-      <Folder className={indent} />
-      <span className="truncate">{label}</span>
-    </Button>
   );
 }

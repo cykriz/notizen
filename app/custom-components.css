@@ -12,10 +12,11 @@
 
 /* Non-clickable text label inside a sidebar row (footer state labels like the
    selection count, the tag breadcrumb's current folder). Fills the row and truncates.
-   Layout only — the colour stays at the call site, because this file is imported
-   unlayered and a colour baked in here could not be overridden by a utility. */
+   Layout only — text size and colour stay at the call site, because this file is
+   imported unlayered and a size or colour baked in here could not be overridden by a
+   utility. */
 .sidebar-label {
-  @apply min-w-0 flex-1 truncate px-1 text-xs;
+  @apply min-w-0 flex-1 truncate px-1;
 }
 
 /* One row of a popover menu (NoteActionsMenu, the tag breadcrumb's path menu):

@@ -4,6 +4,7 @@ import {
   TAG_BREADCRUMB_UP_LABEL,
   TAG_FOLDER_DELETE_LABEL,
   TAG_ROOT_LABEL,
+  tagBreadcrumbJumpLabel,
 } from '../../lib/tagConstants';
 import {
   PHONE_VIEWPORT,
@@ -24,7 +25,7 @@ const LEAF_SEGMENT = 'mentale gesundheit';
 const ANCESTOR_SEGMENTS = ['persönlich', 'gesundheit', 'lebensmittelunverträglichkeiten'];
 // Every row of the path menu, in the order it renders.
 const PATH_MENU_NAMES = [TAG_ROOT_LABEL, ...ANCESTOR_SEGMENTS];
-// One segment, so root is the only jump target: the back button's direct form. Shares no
+// One segment, so root is the only jump target: no path menu, only the one-step button. Shares no
 // name with DEEP_TAG's segments, so no locator in this file can match across the two.
 const FLAT_TAG = 'werkzeug';
 // Minimum comfortable touch target; `.menu-row` carries the height for it.
@@ -37,8 +38,8 @@ function menuRow(page: Page, name: string): Locator {
 }
 
 /** The icon a button renders, found by the class lucide stamps with the icon's own name.
- *  The label alone cannot tell the back button's two forms apart from the user's side —
- *  the chevrons are what announce, before the click, whether a menu is coming. */
+ *  The chevrons are what announce, before the click, whether a menu is coming (two) or a
+ *  single step up (one). */
 function icon(button: Locator, name: string): Locator {
   return button.locator(`svg.lucide-${name}`);
 }
@@ -144,11 +145,18 @@ test.describe('Tag breadcrumb', () => {
     await createNoteWithTag(page, 'Flache Notiz', 'Inhalt.', FLAT_TAG);
     await expect(currentLabel(page, FLAT_TAG)).toHaveText(FLAT_TAG, { timeout: 15_000 });
 
-    // The menu form does not exist at this depth, and the single chevron says as much
+    // The path menu does not exist at this depth, and the single chevron says as much
     // before anyone clicks.
     const back = menuRow(page, TAG_BREADCRUMB_TO_ROOT_LABEL);
     await expect(menuRow(page, TAG_BREADCRUMB_UP_LABEL)).toHaveCount(0);
     await expect(icon(back, 'chevron-left')).toBeVisible();
+
+    // Alone in the row, the button keeps the full phone hit-area enlargement on both sides;
+    // only next to the menu trigger is its left side flush.
+    await page.setViewportSize(PHONE_VIEWPORT);
+    await menuRow(page, 'Notizen').click();
+    const leftInset = await back.evaluate((el) => parseFloat(getComputedStyle(el, '::after').left));
+    expect(leftInset).toBeLessThan(0);
 
     await back.click();
 
@@ -164,7 +172,7 @@ test.describe('Tag breadcrumb', () => {
   });
 
   // The switch-over along one path, rather than at a special case: two targets are still
-  // a menu, and only the step below that turns the button into a plain jump.
+  // a menu, and only the step below that drops it, leaving the one-step button alone.
   test('the back button drops its menu once only the root is left', async ({ page }) => {
     await createNoteWithTag(page, 'Tiefe Notiz', 'Inhalt.', DEEP_TAG);
     await expect(currentLabel(page, DEEP_TAG)).toHaveText(LEAF_SEGMENT, { timeout: 15_000 });
@@ -179,12 +187,65 @@ test.describe('Tag breadcrumb', () => {
     await expect(currentLabel(page, 'persönlich/gesundheit')).toHaveText('gesundheit');
     await expect(menuTrigger).toBeVisible();
 
-    // -> 'persönlich': only root left above, so the button changes both role and icon.
+    // -> 'persönlich': only root left above, so the menu disappears and the one-step
+    // button now names root as its target.
     await menuTrigger.click();
     await menuRow(page, 'persönlich').click();
     await expect(currentLabel(page, 'persönlich')).toHaveText('persönlich');
     await expect(menuTrigger).toHaveCount(0);
     await expect(icon(menuRow(page, TAG_BREADCRUMB_TO_ROOT_LABEL), 'chevron-left')).toBeVisible();
+  });
+
+  // The one-click step up: from depth 2 the single chevron sits beside the menu and walks
+  // the path one level at a time, the last step landing on root.
+  test('the single chevron steps up one level at a time', async ({ page }) => {
+    await createNoteWithTag(page, 'Tiefe Notiz', 'Inhalt.', DEEP_TAG);
+    await expect(currentLabel(page, DEEP_TAG)).toHaveText(LEAF_SEGMENT, { timeout: 15_000 });
+
+    await expect(icon(menuRow(page, TAG_BREADCRUMB_UP_LABEL), 'chevrons-left')).toBeVisible();
+
+    const parents = [
+      'persönlich/gesundheit/lebensmittelunverträglichkeiten',
+      'persönlich/gesundheit',
+      'persönlich',
+    ];
+    for (const parent of parents) {
+      const stepUp = menuRow(page, tagBreadcrumbJumpLabel(parent));
+      await expect(icon(stepUp, 'chevron-left')).toBeVisible();
+      await stepUp.click();
+      await expect(currentLabel(page, parent)).toHaveText(parent.split('/').at(-1) ?? '');
+    }
+
+    await menuRow(page, TAG_BREADCRUMB_TO_ROOT_LABEL).click();
+    await expect(currentLabel(page, 'persönlich')).toHaveCount(0);
+  });
+
+  // The header must read as part of the list it heads: same text and icon size as a folder
+  // row, and a separator line between it and the nested folders. Computed sizes, not
+  // classes — the unlayered .sidebar-label once overrode the size utilities silently.
+  test('the current folder header matches the folder rows and is set apart by a line', async ({ page }) => {
+    await createNoteWithTag(page, 'Tiefe Notiz', 'Inhalt.', DEEP_TAG);
+    await expect(currentLabel(page, DEEP_TAG)).toHaveText(LEAF_SEGMENT, { timeout: 15_000 });
+    const parent = 'persönlich/gesundheit/lebensmittelunverträglichkeiten';
+    await menuRow(page, tagBreadcrumbJumpLabel(parent)).click();
+
+    const label = currentLabel(page, parent);
+    const childRow = page.locator('[data-sidebar="menu-button"]').filter({ hasText: LEAF_SEGMENT });
+    await expect(childRow).toBeVisible();
+
+    const fontSize = (l: Locator) => l.evaluate((el) => getComputedStyle(el).fontSize);
+    expect(await fontSize(label)).toBe(await fontSize(childRow));
+
+    const iconWidth = (l: Locator) => l.locator('svg').first().evaluate((el) => el.getBoundingClientRect().width);
+    const stepUp = menuRow(page, tagBreadcrumbJumpLabel('persönlich/gesundheit'));
+    expect(await iconWidth(stepUp)).toBe(await iconWidth(childRow));
+
+    // The element right after the header row is the separator, laid out between the two.
+    const separator = label.locator('xpath=../following-sibling::*[1]');
+    await expect(separator).toHaveAttribute('data-sidebar', 'separator');
+    const [labelBox, separatorBox, rowBox] = await Promise.all([boxOf(label), boxOf(separator), boxOf(childRow)]);
+    expect(separatorBox.y).toBeGreaterThanOrEqual(labelBox.y + labelBox.height);
+    expect(separatorBox.y).toBeLessThanOrEqual(rowBox.y);
   });
 
   // Each test creates its note at the desktop viewport first — below `md` the tag
@@ -199,6 +260,29 @@ test.describe('Tag breadcrumb', () => {
       // The active bottom-nav tab toggles the sidebar sheet.
       await menuRow(page, 'Notizen').click();
       await expect(currentLabel(page, DEEP_TAG)).toBeVisible();
+
+      // The phone text size is larger (text-base) and the row holds both chevrons, so the
+      // leaf must still fit in full and stay clear of the delete button here too.
+      const label = currentLabel(page, DEEP_TAG);
+      expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      const deleteFolder = page.getByRole('button', { name: TAG_FOLDER_DELETE_LABEL, exact: true });
+      const [labelBox, deleteBox] = await Promise.all([bounds(label), bounds(deleteFolder)]);
+      expect(labelBox.right).toBeLessThanOrEqual(deleteBox.left + 1);
+
+      // Each icon-xs button widens its hit area (::after) by 9px per side below md. The two
+      // chevrons sit close, so their hit areas must not overlap, or a tap on the edge of one
+      // lands on the other — measured on the ::after boxes, not the visible buttons.
+      const hitArea = (l: Locator) =>
+        l.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const after = getComputedStyle(el, '::after');
+          return { left: box.left - parseFloat(after.left), right: box.right - parseFloat(after.right) };
+        });
+      const stepUp = menuRow(page, tagBreadcrumbJumpLabel('persönlich/gesundheit/lebensmittelunverträglichkeiten'));
+      const [menuHit, stepUpHit] = await Promise.all([hitArea(menuRow(page, TAG_BREADCRUMB_UP_LABEL)), hitArea(stepUp)]);
+      expect(menuHit.right).toBeLessThanOrEqual(stepUpHit.left + 1);
+      // The outer sides keep the enlargement.
+      expect(stepUpHit.right - stepUpHit.left).toBeGreaterThan(30);
 
       await menuRow(page, TAG_BREADCRUMB_UP_LABEL).click();
 

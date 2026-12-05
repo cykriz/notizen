@@ -7,12 +7,12 @@
 
 export const TAG_FOLDER_DELETE_LABEL = 'Ordner löschen';
 
-/** Accessible name of the breadcrumb's back button in its menu form — two or more jump
- *  targets, i.e. root plus at least one ancestor. */
+/** Accessible name of the breadcrumb's path-menu trigger (two chevrons). It exists only
+ *  with two or more jump targets, i.e. root plus at least one ancestor. */
 export const TAG_BREADCRUMB_UP_LABEL = 'Übergeordnete Ordner';
 
-/** Accessible name of the same button in its direct form, where root is the only target
- *  left. Deliberately not TAG_ROOT_LABEL, which names the menu row to the same place:
+/** Accessible name of the one-level-up button (one chevron) at depth 1, where its target
+ *  is root. Deliberately not TAG_ROOT_LABEL, which names the menu row to the same place:
  *  one string for both would leave every locator unable to tell them apart. */
 export const TAG_BREADCRUMB_TO_ROOT_LABEL = 'Zurück zu allen Tags';
 
@@ -27,9 +27,10 @@ export const TAG_CREATE_GROUP_LABEL = 'Neuer Tag';
 /** Visible text of that create row — and the e2e locator for it. */
 export const tagCreateLabel = (path: string): string => `Tag »${path}« erstellen`;
 
-/** Hover-only tooltip on a path-menu row, spelling out the full path its segment
- *  stands for. Deliberately NOT the row's accessible name: the row has visible
- *  text, and that text wins — locate those rows by their segment, not by this. */
+/** Spells out a jump target's full path. On a path-menu row it is the hover-only tooltip,
+ *  NOT the accessible name: the row has visible text, and that text wins, so locate those
+ *  rows by their segment. On the icon-only one-level-up button (depth 2 and deeper) it is
+ *  the accessible name too. */
 export const tagBreadcrumbJumpLabel = (path: string): string => `Zu ${path}`;
 
 // --- CreateTagFolderDialog, opened from the sidebar footer's NEW_FOLDER_LABEL button ---

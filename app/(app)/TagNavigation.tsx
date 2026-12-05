@@ -117,17 +117,21 @@ export function TagNavigation({ notes, childNodes, apiTagScope, currentPath, set
       onDragLeave={handleContainerDragLeave}
     >
       {currentPath !== '' && (
-        <TagBreadcrumb
-          currentPath={currentPath}
-          setCurrentPath={setCurrentPath}
-          isFailedSyncTag={isFailedSyncTag}
-          onOpenFailedSync={() => {
-            setFailedSyncOpen(true);
-          }}
-          onFolderDeleted={onFolderDeleted}
-          deleteOpen={deleteOpen}
-          setDeleteOpen={setDeleteOpen}
-        />
+        <>
+          <TagBreadcrumb
+            currentPath={currentPath}
+            setCurrentPath={setCurrentPath}
+            isFailedSyncTag={isFailedSyncTag}
+            onOpenFailedSync={() => {
+              setFailedSyncOpen(true);
+            }}
+            onFolderDeleted={onFolderDeleted}
+            deleteOpen={deleteOpen}
+            setDeleteOpen={setDeleteOpen}
+          />
+          {/* Sets the current folder (header) apart from the folders nested in it. */}
+          {childNodes.length > 0 && <SidebarSeparator />}
+        </>
       )}
 
       {childNodes.length > 0 && (
