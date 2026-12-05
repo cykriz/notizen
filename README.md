@@ -427,8 +427,14 @@ the `plan-review-{transcript,round,plan,deny}.ts` modules it imports, each under
 
 If you would rather not run repo code in your sessions, delete `.claude/settings.json`.
 Everything else under `.claude/` (skills, agents, review criteria) is documentation and
-executes nothing. The same applies to `scripts/pre-commit` and `scripts/commit-msg`, which only take
-effect if you copy them into `.git/hooks/` yourself.
+executes nothing.
+
+**`bun install` also activates the repo's git hooks.** Its `prepare` script sets
+`core.hooksPath` to `scripts/hooks/`, so every `git commit` runs `scripts/hooks/pre-commit` (language
+check, lint, typecheck, unit tests) and `scripts/hooks/commit-msg` (English commit messages). This
+local setting overrides a global `core.hooksPath` in this repo. To opt out, install with
+`bun install --ignore-scripts` or run `git config --unset core.hooksPath` — `bun test` then fails on
+purpose (`scripts/gitHooks.test.ts`), so inactive hooks never go unnoticed.
 
 ## Security
 
