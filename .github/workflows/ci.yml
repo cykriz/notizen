@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-main
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -47,6 +47,8 @@ jobs:
 
   promote:
     needs: test
+    # A manual run (workflow_dispatch) may target any branch; only main deploys.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
