@@ -11,6 +11,9 @@
 #
 # Env: REMOTE_DIR (required), REPO, IMAGE, CONTAINER.
 #
+# A deploy's output goes to REMOTE_DIR/deploy.log and is replayed to stdout at
+# exit — README › When something fails.
+#
 # Builds with the daemon's own BuildKit, never a separate buildx builder —
 # why: README › How the build works.
 set -eu
@@ -47,6 +50,8 @@ fi
 SHA=""
 STAGE="fetch"
 WORK="$REMOTE_DIR/.deploy-work"
+LOG="$REMOTE_DIR/deploy.log"
+LOGGING=""
 # Installed only after the lock is ours, so a losing run never removes it.
 on_exit() {
   status=$?
@@ -54,6 +59,12 @@ on_exit() {
   if [ "$status" -ne 0 ] && [ "$STAGE" = "deploy" ] && [ -n "$SHA" ]; then
     echo "$SHA" > "$REMOTE_DIR/.failed-sha"
     log "deploy of $SHA failed; retry with: rm $REMOTE_DIR/.failed-sha" >&2
+  fi
+  # Only when the redirect below ran: restoring fd 3 that was never opened
+  # would kill sh and turn every idle tick into a DSM mail.
+  if [ -n "$LOGGING" ]; then
+    exec 1>&3 2>&4
+    cat "$LOG" || true
   fi
   rmdir "$LOCK"
   exit "$status"
@@ -75,7 +86,17 @@ for marker in .deployed-sha .failed-sha; do
   fi
 done
 
-log "deploying $SHA"
+# Rotate only for a new SHA: a retry of the same SHA (download retry or
+# `rm .failed-sha`) appends to its own log and keeps the previous deploy in .1. In place (cp + truncate) so a running tail keeps
+# following. Best effort: a failed rotation must not mail on every tick.
+if ! head -n 1 "$LOG" 2>/dev/null | grep -q "deploying $SHA"; then
+  { [ ! -f "$LOG" ] || cp "$LOG" "$LOG.1"; } 2>/dev/null || true
+  : 2>/dev/null >"$LOG" || true
+fi
+exec 3>&1 4>&2 >>"$LOG" 2>&1
+LOGGING=1
+
+log "deploying $SHA: download"
 rm -rf "$WORK"
 mkdir -p "$WORK"
 if ! curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$SHA" | tar -xz -C "$WORK" --strip-components=1; then
@@ -86,8 +107,10 @@ fi
 STAGE="deploy"
 # Same SW_BUILD_ID format as scripts/deploy.sh (`git rev-parse --short=7`).
 SW_BUILD_ID=$(echo "$SHA" | cut -c1-7)
-DOCKER_BUILDKIT=1 docker build --build-arg SW_BUILD_ID="$SW_BUILD_ID" -t "$IMAGE" "$WORK"
+log "build"
+DOCKER_BUILDKIT=1 docker build --progress=plain --build-arg SW_BUILD_ID="$SW_BUILD_ID" -t "$IMAGE" "$WORK"
 
+log "restart"
 sh "$WORK/scripts/nas-up.sh" "$REMOTE_DIR" "$CONTAINER" "$WORK/docker-compose.yml"
 # Bound the build cache; best effort, a failed trim must not fail the deploy.
 docker builder prune -f --keep-storage 5GB >/dev/null 2>&1 || true

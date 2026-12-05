@@ -156,6 +156,11 @@ accepts connections from GitHub, and the image never leaves the LAN. The local
 **When something fails**
 
 - Tests red: GitHub mails you; `production` stays where it was (`gh run watch` to follow live).
+- Follow a running deploy on the NAS: `tail -F REMOTE_DIR/deploy.log` — SHA, phases
+  (download, build steps, restart) and the outcome: `deployed <sha>`,
+  `deploy of <sha> failed; …` or `cannot download source …, retrying next tick`. A retry of the
+  same commit appends to its log; the previous commit's deploy stays in `deploy.log.1`; idle ticks
+  write nothing.
 - Build/restart on the NAS fails: one DSM mail per bad commit; the old container keeps
   running. Retry the same commit with `rm REMOTE_DIR/.failed-sha`.
 - Network/GitHub outage: the poller silently retries on the next tick.
