@@ -17,7 +17,11 @@ if [ "$COMPOSE_SRC" != "$REMOTE_DIR/docker-compose.yml" ]; then
   cp "$COMPOSE_SRC" "$REMOTE_DIR/docker-compose.yml"
 fi
 
-docker rm -f "$CONTAINER" 2>/dev/null || true
+# Stop with SIGTERM first: `rm -f` alone SIGKILLs (exit 137), which DSM mails as
+# "unerwartet beendet". The app exits 0 on SIGTERM (Next's start-server handler).
+# The rm still clears a `notizen` container created outside compose.
+docker stop -t 30 "$CONTAINER" >/dev/null 2>&1 || true
+docker rm "$CONTAINER" >/dev/null 2>&1 || true
 cd "$REMOTE_DIR"
 docker compose up -d --force-recreate
 docker image prune -f
