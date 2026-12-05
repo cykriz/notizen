@@ -29,7 +29,8 @@ const INITIAL: SearchState = { query: '', docs: [], next: null, status: DOCUMENT
 function fetchPage(query: string, page: number, signal: AbortSignal): Promise<PaperlessDocumentPage | FetchFailure> {
   const params = new URLSearchParams({ page: String(page) });
   if (query.trim() !== '') {
-    params.set('query', query.trim());
+    // Substring, like paperless's own "Title & content" search; `query` would match whole words only.
+    params.set('text', query.trim());
   }
 
   return fetchPaperless(`${PAPERLESS_DOCUMENTS_API}?${params.toString()}`, PaperlessDocumentPageSchema, signal);

@@ -9,7 +9,7 @@ import { PaperlessError, paperlessGet, paperlessJson, paperlessUpload } from './
 import { dispositionFileName, streamUpstream } from './paperlessStream';
 import { PAPERLESS_API_PREFIX, PAPERLESS_ERROR, PAPERLESS_TOKEN_ENV, PAPERLESS_URL_ENV } from './paperlessConstants';
 import { loadPaperlessNames, resetPaperlessNames, toPaperlessDocument } from './paperlessNames';
-import { DocumentIdParams, DocumentVariantParams, nextPageNumber, UpstreamDocumentSchema, UpstreamPageSchema } from './paperlessSchemas';
+import { DocumentIdParams, DocumentListQuery, DocumentVariantParams, documentListSearch, nextPageNumber, UpstreamDocumentSchema, UpstreamPageSchema } from './paperlessSchemas';
 
 const BASE = 'http://paperless.test:8010';
 const TOKEN = 'secret-paperless-token-123';
@@ -256,6 +256,18 @@ describe('paperless client', () => {
     expect(nextPageNumber(`${BASE}/api/documents/?page=3&query=x`)).toBe(3);
     expect(nextPageNumber('/api/documents/?page=2')).toBe(2);
     expect(nextPageNumber(null)).toBeNull();
+  });
+
+  test('the list search maps text to substring and query to full-text; only the plain list is newest first', () => {
+    expect(documentListSearch({ text: ' condir ' })).toEqual({ query: undefined, text: 'condir', ordering: undefined });
+    expect(documentListSearch({ query: 'condir*' })).toEqual({ query: 'condir*', text: undefined, ordering: undefined });
+    expect(documentListSearch({ query: '  ', text: '' })).toEqual({ query: undefined, text: undefined, ordering: '-created' });
+  });
+
+  test('query and text are mutually exclusive; a blank one does not count', () => {
+    expect(DocumentListQuery.safeParse({ query: 'a', text: 'b' }).success).toBe(false);
+    expect(DocumentListQuery.safeParse({ query: ' ', text: 'b' }).success).toBe(true);
+    expect(DocumentListQuery.safeParse({ text: 'b' }).success).toBe(true);
   });
 
   test('replies are built field by field: extra upstream fields never pass through', async () => {

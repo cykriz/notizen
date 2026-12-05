@@ -6,6 +6,7 @@ import { ErrorSchema } from '@/lib/entitySchemas';
 import { loadPaperlessNames, toPaperlessDocument } from '@/lib/paperlessNames';
 import {
   DocumentListQuery,
+  documentListSearch,
   nextPageNumber,
   PAPERLESS_JSON_ERRORS,
   PaperlessDocumentPageSchema,
@@ -20,17 +21,16 @@ export const GET = route({
   summary: 'Search or list scanned paperless documents (live passthrough)',
   description:
     'Visibility is governed by paperless (the configured token), not by the notes tag scope. '
-    + 'Without `query` the newest documents come first. Page with `page` until `next` is null.',
+    + '`query` is the full-text search (whole words, wildcards), `text` the substring search on title and OCR text; '
+    + 'without either the newest documents come first. Page with `page` until `next` is null.',
   query: DocumentListQuery,
   // 404: `page` past the last page (paperless pages like DRF).
   responses: { 200: PaperlessDocumentPageSchema, 404: ErrorSchema.describe('Page out of range'), ...PAPERLESS_JSON_ERRORS },
 }, async ({ query, reply }) => {
-  const text = query.query?.trim() ?? '';
   const [page, names] = await Promise.all([
     paperlessJson('/api/documents/', UpstreamPageSchema, {
       search: {
-        query: text === '' ? undefined : text,
-        ordering: text === '' ? '-created' : undefined,
+        ...documentListSearch(query),
         tags__id__all: query.tag?.toString(),
         page: query.page?.toString(),
         page_size: String(query.page_size ?? PAPERLESS_PAGE_SIZE_DEFAULT),

@@ -19,7 +19,7 @@ app/api/trash/[type]/[id]/route.ts  → DELETE (purge one item)
 app/api/trash/[type]/[id]/restore/route.ts → POST
 app/api/user/settings/route.ts      → GET, PUT
 app/api/openapi.json/route.ts       → GET (OpenAPI 3.1 of the API-key surface; lib/openapi.ts)
-app/api/paperless/documents/route.ts → GET (?query=&page=&page_size=&tag= — paperless search, slim page { count, next, results })
+app/api/paperless/documents/route.ts → GET (?query=|text=&page=&page_size=&tag= — paperless full-text `query` or substring `text` (exclusive; the sidebar uses `text`), slim page { count, next, results })
 app/api/paperless/documents/[id]/route.ts → GET (metadata + resolved names + OCR `content`)
 app/api/paperless/documents/[id]/[variant]/route.ts → GET (thumb | preview | download, ?original=true; streamed, Range passthrough)
 app/api/health/route.ts              → POST (not GET — the SW only caches GET, so POST is what keeps the probe off the cache)

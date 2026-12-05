@@ -23,6 +23,12 @@ test.describe('paperless documents', () => {
     const rows = page.getByTestId('document-row');
     await expect(rows).toHaveCount(STUB_DOCS.length);
 
+    // A word inside a title matches as a substring, not only as a whole word.
+    await page.getByRole('searchbox').fill('vertra');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('Mietvertrag');
+
+    // A word prefix ("strom" of "Stromrechnung") — full-text `query` would find nothing.
     await page.getByRole('searchbox').fill('strom');
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText(electricity.title);

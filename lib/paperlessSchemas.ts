@@ -62,11 +62,32 @@ export const DocumentVariantParams = DocumentIdParams.extend({
 });
 
 export const DocumentListQuery = z.object({
-  query: z.string().optional().describe('Full-text search; without it, newest documents first'),
+  query: z.string().optional().describe('Full-text search: whole words, wildcards like `condir*`, relevance-ranked'),
+  text: z.string().optional().describe(
+    'Substring search on title and OCR text, case- and accent-insensitive, relevance-ranked '
+    + '(paperless\'s own "Title & content" search). Not combinable with `query`',
+  ),
   page: positiveInt.optional(),
   page_size: positiveInt.max(PAPERLESS_PAGE_SIZE_MAX).optional().describe(`Default ${String(PAPERLESS_PAGE_SIZE_DEFAULT)}`),
   tag: positiveInt.optional().describe('Only documents carrying this paperless tag id'),
+}).refine((q) => searchTerm(q.query) === undefined || searchTerm(q.text) === undefined, {
+  // paperless answers both with a 400, which would surface here as a misleading 502.
+  message: 'Query parameters query and text are mutually exclusive',
 });
+
+// Blank counts as absent: `?query=` lists like no query at all.
+function searchTerm(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
+/** The upstream search params of a document list request. Without a search, newest first;
+ *  both searches carry paperless's relevance score, so they keep its ranking. */
+export function documentListSearch(q: { query?: string; text?: string }) {
+  const query = searchTerm(q.query);
+  const text = searchTerm(q.text);
+  return { query, text, ordering: query === undefined && text === undefined ? '-created' : undefined };
+}
 
 export const DocumentFileQuery = z.object({
   original: z.enum(['true', 'false']).optional().describe('"true" = the original upload instead of the archived PDF (download only)'),

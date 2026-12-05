@@ -286,7 +286,7 @@ inline PDF preview, download) and the API gains three read routes and one upload
 `/api/openapi.json` like every other key route:
 
 ```
-GET /api/paperless/documents?query=&page=&page_size=&tag=   # search / newest first; { count, next, results }
+GET /api/paperless/documents?query=|text=&page=&page_size=&tag=   # full-text query or substring text (exclusive) / newest first; { count, next, results }
 GET /api/paperless/documents/:id                            # metadata with resolved names + OCR text
 GET /api/paperless/documents/:id/:variant                   # thumb | preview | download (?original=true), Range-capable
 POST /api/paperless/documents  (multipart, field "file")    # queue for consumption, like a scan; 202 { task }

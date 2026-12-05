@@ -86,8 +86,19 @@ function handle(req: http.IncomingMessage, res: http.ServerResponse): void {
   }
 
   if (url.pathname === '/api/documents/') {
-    const query = (url.searchParams.get('query') ?? '').toLowerCase();
-    const results = STUB_DOCS.filter((d) => d.title.toLowerCase().includes(query)).map(({ content: _content, ...rest }) => ({ ...rest, owner: 1 }));
+    // As paperless 3.x: `query` matches whole words, `text` substrings — both over title and OCR text.
+    const query = url.searchParams.get('query')?.toLowerCase();
+    const text = url.searchParams.get('text')?.toLowerCase();
+    if (query !== undefined && text !== undefined) {
+      json(res, 400, { detail: 'Specify only one of text, title_search, query, or more_like_id.' });
+      return;
+    }
+
+    const haystack = (d: typeof STUB_DOCS[number]) => `${d.title} ${d.content}`.toLowerCase();
+    const results = STUB_DOCS
+      .filter((d) => query === undefined || haystack(d).split(/[^\p{L}\p{N}]+/u).includes(query))
+      .filter((d) => text === undefined || haystack(d).includes(text))
+      .map(({ content: _content, ...rest }) => ({ ...rest, owner: 1 }));
     json(res, 200, { count: results.length, next: null, previous: null, results });
     return;
   }
