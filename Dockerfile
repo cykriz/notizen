@@ -5,20 +5,18 @@
 # scripts/bunVersion.test.ts fails when they differ.
 ARG BUN_VERSION=1.4.5
 
-# Stage 1: Install dependencies
-FROM oven/bun:${BUN_VERSION} AS deps
-WORKDIR /app
-COPY package.json bun.lock ./
-# Cache mount: Bun keeps downloaded packages in the persistent NAS builder, so
-# installs don't re-download on every deploy. Explicit cache dir avoids guessing
-# the image's HOME (BUN_INSTALL_CACHE_DIR is honored — verified).
-RUN --mount=type=cache,target=/bun-cache \
-    BUN_INSTALL_CACHE_DIR=/bun-cache bun install --frozen-lockfile
-
-# Stage 2: Build
+# Stage 1: Install dependencies and build. The install layer depends only on
+# package.json + bun.lock, so a code change reuses it from the layer cache; doing
+# it in this stage (not a separate deps stage) avoids copying node_modules across.
 FROM oven/bun:${BUN_VERSION} AS builder
 WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
+COPY package.json bun.lock ./
+# Cache mount: the daemon's build cache keeps downloaded packages, so a lockfile
+# change doesn't re-download everything. Explicit cache dir avoids guessing the
+# image's HOME (BUN_INSTALL_CACHE_DIR is honored — verified).
+RUN --mount=type=cache,target=/bun-cache \
+    BUN_INSTALL_CACHE_DIR=/bun-cache bun install --frozen-lockfile
+# .dockerignore excludes node_modules, so this cannot clobber the install above.
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 # Pins the SW cache version (pages-/static-<id>) at build time so each deploy
@@ -36,7 +34,7 @@ ENV SW_BUILD_ID=${SW_BUILD_ID}
 RUN --mount=type=cache,target=/app/.next/cache \
     bun --bun node_modules/next/dist/bin/next build
 
-# Stage 3: Production runner
+# Stage 2: Production runner
 FROM oven/bun:${BUN_VERSION}-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production \

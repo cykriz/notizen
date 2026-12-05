@@ -119,21 +119,18 @@ bun run deploy
 This runs `scripts/deploy.sh`, which:
 
 1. Opens one SSH connection to the NAS (single password prompt)
-2. Builds the image **natively on the NAS** via BuildKit — a `buildx` builder on
-   the NAS's Docker daemon over an SSH remote context (no local cross-compilation,
-   so no Rosetta/QEMU on Apple Silicon)
-3. Loads the built image into the NAS's Docker daemon
-4. Copies `docker-compose.yml` to the NAS
-5. Runs `docker compose up -d --force-recreate`
+2. Builds the image **natively on the NAS** with the NAS daemon's own BuildKit over
+   an SSH remote context (no local cross-compilation, so no Rosetta/QEMU on Apple
+   Silicon); the image lands directly in the NAS's Docker daemon
+3. Copies `docker-compose.yml` to the NAS
+4. Runs `docker compose up -d --force-recreate`
 
 On macOS the script re-execs itself under `caffeinate`, so the laptop going to
 sleep can't abort the deploy mid-build — keep the lid open during the run.
 
 Optional flags:
 
-- `RECREATE_BUILDER=1 bun run deploy` — recreate the NAS BuildKit builder (after
-  changing `NAS`/`NAS_PORT`, or to apply a new cache-GC config)
-- `PRUNE_CACHE=1 bun run deploy` — trim the NAS BuildKit cache to ~5 GB
+- `PRUNE_CACHE=1 bun run deploy` — trim the NAS build cache to ~5 GB
 
 ### Automatic deploy
 
@@ -148,18 +145,11 @@ accepts connections from GitHub, and the image never leaves the LAN. The local
 **One-time setup**
 
 1. Create the branch once: `git push origin main:production`.
-2. Copy `scripts/nas-pull-deploy.sh` and `scripts/buildkitd.toml` into `REMOTE_DIR` on the
-   NAS (re-copy the poller after changing it; `nas-up.sh` comes from the deployed commit).
-3. Pick the builder on the NAS (SSH, as root): `docker buildx version` must work — if not,
-   install the static buildx binary into `/root/.docker/cli-plugins/`. Then create a
-   NAS-local builder with the shared cache cap:
-   `docker buildx create --name notizen-local --driver docker-container --buildkitd-config REMOTE_DIR/buildkitd.toml`
-   and pass `BUILDER=notizen-local` below. (If `DOCKER_BUILDKIT=1 docker build` works with
-   the Dockerfile's cache mounts, `BUILDER` can stay unset — then cap the daemon's own
-   build cache to 5 GB in its config.)
-4. DSM → Control Panel → Task Scheduler → Create → Scheduled Task → User-defined script,
+2. Copy `scripts/nas-pull-deploy.sh` into `REMOTE_DIR` on the NAS (re-copy it after
+   changing it; `nas-up.sh` comes from the deployed commit).
+3. DSM → Control Panel → Task Scheduler → Create → Scheduled Task → User-defined script,
    user `root`, every 5 minutes:
-   `REMOTE_DIR=/volume1/docker/notizen BUILDER=notizen-local sh /volume1/docker/notizen/nas-pull-deploy.sh`.
+   `REMOTE_DIR=/volume1/docker/notizen sh /volume1/docker/notizen/nas-pull-deploy.sh`.
    Enable "Send run details by email" + "only when the script terminates abnormally"
    (DSM notification mail must be set up once).
 
@@ -180,11 +170,20 @@ poller leaves such a manual deploy alone until `production` moves again.
 
 ### How the build works
 
-The image is built **on the NAS** by a persistent BuildKit `buildx` builder that
-the script reaches over SSH (`DOCKER_HOST=ssh://…`). Because Synology's
-non-interactive shell doesn't have `docker` on its `PATH`, the script wraps `ssh`
-to inject it — so there are no manual build/transfer steps to run. Just use
-`bun run deploy`.
+The image is built **on the NAS** by the Docker daemon's own BuildKit — reached over
+SSH (`DOCKER_HOST=ssh://…`) by `deploy.sh`, locally by `nas-pull-deploy.sh`. Because
+Synology's non-interactive shell doesn't have `docker` on its `PATH`, `deploy.sh`
+wraps `ssh` to inject it — so there are no manual build/transfer steps to run.
+
+Deliberately **no separate `buildx` builder**: its docker-container driver falls back
+to the "native" snapshotter on the NAS and copies the whole filesystem per build
+step — 2.5–3.5 h per deploy instead of ~7 min with the daemon's btrfs snapshots.
+The automatic deploy trims the build cache to 5 GB after each deploy.
+
+Migrating from the old builders (once, on the NAS as root): `docker buildx rm notizen-local`,
+`docker buildx rm notizen-builder` (removes their containers and caches; a leftover
+local builder entry on the Mac goes with `docker buildx rm notizen-builder` there), and
+drop `BUILDER=…` from the DSM task.
 
 ### Access the App
 

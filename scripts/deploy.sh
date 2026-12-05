@@ -89,31 +89,6 @@ if ! PATH="$SSH_WRAPDIR:$PATH" DOCKER_HOST="ssh://$NAS:$NAS_PORT" docker version
   exit 1
 fi
 
-# BuildKit on the NAS without enabling it in the Synology daemon: a persistent
-# buildx builder backed by a moby/buildkit container on the NAS (bound to the ssh
-# endpoint). Gives parallel builds, live progress and a persistent layer cache, so
-# re-deploys are fast. Created once via `create` (idempotent: || true if it already
-# exists); the build below bootstraps/reuses it and its cache.
-BUILDER="notizen-builder"
-# BuildKit garbage collection: let the builder self-bound its cache in the
-# background instead of a blocking prune in the deploy path. The cap lives in
-# scripts/buildkitd.toml, shared with the NAS-local builder of the automatic deploy.
-BUILDKITD_CONFIG="$SCRIPT_DIR/buildkitd.toml"
-
-# One-time migration of an existing builder to the GC config (it was created
-# without it): RECREATE_BUILDER=1 ./scripts/deploy.sh  (drops the cache once).
-if [ "${RECREATE_BUILDER:-0}" = "1" ]; then
-  echo "==> BuildKit-Builder neu anlegen (RECREATE_BUILDER=1, Cache wird einmalig verworfen)..."
-  PATH="$SSH_WRAPDIR:$PATH" DOCKER_HOST="ssh://$NAS:$NAS_PORT" \
-    docker buildx rm "$BUILDER" >/dev/null 2>&1 || true
-fi
-
-echo "==> BuildKit-Builder auf NAS sicherstellen..."
-PATH="$SSH_WRAPDIR:$PATH" DOCKER_HOST="ssh://$NAS:$NAS_PORT" \
-  docker buildx create --name "$BUILDER" --driver docker-container \
-    --buildkitd-config "$BUILDKITD_CONFIG" \
-    "ssh://$NAS:$NAS_PORT" >/dev/null 2>&1 || true
-
 echo "==> Image nativ auf NAS bauen (BuildKit, kein Cross-Compile)..."
 # Pin the SW cache version to the git commit: same commit = same pages-/static-
 # <id>, so a redeploy of the same commit doesn't needlessly re-warm caches, and
@@ -121,14 +96,10 @@ echo "==> Image nativ auf NAS bauen (BuildKit, kein Cross-Compile)..."
 # a random id. Short SHA is hex-only, safe to interpolate. Fixed at 7 chars: this
 # is the format scripts/nas-pull-deploy.sh reproduces for the same commit.
 SW_BUILD_ID="$(git -C "$SCRIPT_DIR/.." rev-parse --short=7 HEAD 2>/dev/null || true)"
-# --output type=docker (= --load) but uncompressed: the image is loaded locally
-# into the NAS daemon (same host), so gzip-ing the layers is wasted CPU — it gets
-# decompressed again immediately. Uncompressed skips the slow single-core gzip
-# step that dominated "exporting layers" on the weak NAS CPU.
-PATH="$SSH_WRAPDIR:$PATH" DOCKER_HOST="ssh://$NAS:$NAS_PORT" \
-  docker buildx build --builder "$BUILDER" \
-    --output type=docker,compression=uncompressed \
-    --build-arg SW_BUILD_ID="$SW_BUILD_ID" -t "$IMAGE" .
+# Builds with the NAS daemon's own BuildKit (the image lands directly in the
+# daemon), never a separate buildx builder — why: README › How the build works.
+PATH="$SSH_WRAPDIR:$PATH" DOCKER_HOST="ssh://$NAS:$NAS_PORT" DOCKER_BUILDKIT=1 \
+  docker build --build-arg SW_BUILD_ID="$SW_BUILD_ID" -t "$IMAGE" .
 
 echo "==> Auf NAS: Container neu starten..."
 # The restart itself is scripts/nas-up.sh, shared with the automatic deploy.
@@ -137,14 +108,12 @@ scp -O "${SSH_OPTS[@]}" docker-compose.yml "$NAS:$R_REMOTE_DIR/docker-compose.ym
 ssh "${SSH_OPTS[@]}" "$NAS" "sh -s -- $R_REMOTE_DIR $R_CONTAINER $R_REMOTE_DIR/docker-compose.yml" \
   < "$SCRIPT_DIR/nas-up.sh"
 
-# Manual cache prune (fallback). Normally BuildKit's own GC (configured at builder
-# creation above) keeps the cache capped in the background, so this stays OFF — a
-# blocking prune on the slow NAS snapshotter would lengthen every deploy. Force a
-# full trim on demand with: PRUNE_CACHE=1 ./scripts/deploy.sh
+# Manual cache trim; the automatic deploy (nas-pull-deploy.sh) trims after every
+# deploy. Force one here with: PRUNE_CACHE=1 ./scripts/deploy.sh
 if [ "${PRUNE_CACHE:-0}" = "1" ]; then
-  echo "==> BuildKit-Cache auf NAS deckeln (max. 5 GB)..."
+  echo "==> Build-Cache auf NAS deckeln (max. 5 GB)..."
   PATH="$SSH_WRAPDIR:$PATH" DOCKER_HOST="ssh://$NAS:$NAS_PORT" \
-    docker buildx prune --builder "$BUILDER" -f --max-used-space 5GB >/dev/null 2>&1 || true
+    docker builder prune -f --keep-storage 5GB >/dev/null 2>&1 || true
 fi
 
 echo "==> Fertig. App erreichbar unter http://$NAS:3000"

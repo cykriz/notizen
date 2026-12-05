@@ -9,14 +9,15 @@
 # transient network problem (retried next tick); non-zero = setup error or a
 # build/restart failure (mailed once per bad SHA via .failed-sha).
 #
-# Env: REMOTE_DIR (required), REPO, IMAGE, CONTAINER, BUILDER (optional buildx
-# builder name; unset = the daemon's own BuildKit).
+# Env: REMOTE_DIR (required), REPO, IMAGE, CONTAINER.
+#
+# Builds with the daemon's own BuildKit, never a separate buildx builder —
+# why: README › How the build works.
 set -eu
 
 REPO="${REPO:-cykriz/notizen}"
 IMAGE="${IMAGE:-notizen}"
 CONTAINER="${CONTAINER:-notizen}"
-BUILDER="${BUILDER:-}"
 REMOTE_DIR="${REMOTE_DIR:?REMOTE_DIR is not set}"
 export PATH="/usr/local/bin:/usr/syno/bin:$PATH"
 
@@ -28,9 +29,10 @@ if [ ! -d "$REMOTE_DIR" ] || [ ! -w "$REMOTE_DIR" ]; then
 fi
 
 LOCK="$REMOTE_DIR/.deploy.lock"
-# A cold first build on the slow NAS can take long; only a lock older than 3 h
-# is treated as left behind by a reboot or killed task.
-if [ -d "$LOCK" ] && [ -n "$(find "$LOCK" -maxdepth 0 -mmin +180 2>/dev/null)" ]; then
+# A cold build takes ~7 min; only a lock older than 1 h is treated as left
+# behind by a reboot or killed task. A limit below the real build time would let
+# the next tick start a parallel build and delete the running build's $WORK.
+if [ -d "$LOCK" ] && [ -n "$(find "$LOCK" -maxdepth 0 -mmin +60 2>/dev/null)" ]; then
   log "removing stale lock"
   rmdir "$LOCK"
 fi
@@ -84,15 +86,11 @@ fi
 STAGE="deploy"
 # Same SW_BUILD_ID format as scripts/deploy.sh (`git rev-parse --short=7`).
 SW_BUILD_ID=$(echo "$SHA" | cut -c1-7)
-if [ -n "$BUILDER" ]; then
-  docker buildx build --builder "$BUILDER" \
-    --output type=docker,compression=uncompressed \
-    --build-arg SW_BUILD_ID="$SW_BUILD_ID" -t "$IMAGE" "$WORK"
-else
-  DOCKER_BUILDKIT=1 docker build --build-arg SW_BUILD_ID="$SW_BUILD_ID" -t "$IMAGE" "$WORK"
-fi
+DOCKER_BUILDKIT=1 docker build --build-arg SW_BUILD_ID="$SW_BUILD_ID" -t "$IMAGE" "$WORK"
 
 sh "$WORK/scripts/nas-up.sh" "$REMOTE_DIR" "$CONTAINER" "$WORK/docker-compose.yml"
+# Bound the build cache; best effort, a failed trim must not fail the deploy.
+docker builder prune -f --keep-storage 5GB >/dev/null 2>&1 || true
 
 echo "$SHA" > "$REMOTE_DIR/.deployed-sha"
 rm -f "$REMOTE_DIR/.failed-sha"
