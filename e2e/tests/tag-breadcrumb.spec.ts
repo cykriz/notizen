@@ -8,6 +8,7 @@ import {
 } from '../../lib/tagConstants';
 import {
   PHONE_VIEWPORT,
+  apiCreate,
   createNote,
   createNoteWithTag,
   deleteAllNotes,
@@ -131,6 +132,35 @@ test.describe('Tag breadcrumb', () => {
 
     const label = currentLabel(page, path);
     await expect(label).toHaveText(longLeaf, { timeout: 15_000 });
+    await expectLabelInFull(page, label);
+  });
+
+  // Regression: the navigation box was a flex column capped at half the app height, and the
+  // breadcrumb row's overflow-hidden zeroed its flex min-height. A folder with enough
+  // subfolders on a short viewport squashed the row to a sliver instead of scrolling the box.
+  // Measured against the row's own content, so no font metric is baked in.
+  test('the breadcrumb row keeps its height when the subfolder list overflows the box', async ({ page }) => {
+    const parent = 'eltern';
+    for (let i = 1; i <= 12; i++) {
+      await apiCreate(page, '/api/notes', { title: `Kind ${i.toString()}`, content: 'Inhalt.', tags: [`${parent}/kind${i.toString()}`] });
+    }
+    // Short enough that twelve rows exceed the cap of half the app height.
+    await page.setViewportSize({ width: 1280, height: 400 });
+    await page.reload();
+    await page.locator('[data-sidebar="menu-button"]', { hasText: parent }).click();
+
+    const label = currentLabel(page, parent);
+    await expect(label).toHaveText(parent, { timeout: 15_000 });
+    const row = label.locator('xpath=..');
+    const box = row.locator('xpath=..');
+    // Precondition: the cap is really reached. --app-h updates in a rAF after the resize.
+    await expect.poll(() => box.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+
+    const [rowBox, labelBox] = await Promise.all([boxOf(row), boxOf(label)]);
+    expect(rowBox.height).toBeGreaterThanOrEqual(labelBox.height);
+    // 1px of tolerance for subpixel layout rounding.
+    expect(labelBox.y + labelBox.height).toBeLessThanOrEqual(rowBox.y + rowBox.height + 1);
+    expect(await row.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
     await expectLabelInFull(page, label);
   });
 

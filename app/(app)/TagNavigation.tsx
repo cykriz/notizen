@@ -112,8 +112,11 @@ export function TagNavigation({ notes, childNodes, apiTagScope, currentPath, set
     // --background 1.0 against --sidebar 0.985 is 1.5% lightness. `ring` instead of
     // `border`, because a ring costs no box width — the breadcrumb row below it depends on
     // every pixel to show deep paths untruncated.
+    //
+    // Block flow, not a flex column: at the height cap a flex column shrinks the breadcrumb
+    // row (its overflow-hidden zeroes the flex min-height) instead of scrolling the box.
     <div
-      className="flex max-h-[calc(0.5*var(--app-h))] flex-col gap-1 overflow-y-auto rounded-lg bg-background p-1 ring-1 ring-sidebar-border"
+      className="max-h-[calc(0.5*var(--app-h))] space-y-1 overflow-y-auto rounded-lg bg-background p-1 ring-1 ring-sidebar-border"
       onDragLeave={handleContainerDragLeave}
     >
       {currentPath !== '' && (
