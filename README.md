@@ -446,7 +446,7 @@ and then the `plan-reviewer` subagent have run, and returns `scripts/plan-review
 reason. It reads the transcript path the harness passes in, `statSync`s and reads the plan file,
 and writes nothing unless `PLAN_REVIEW_GATE_DEBUG` is set. It is fail-open and never returns
 `allow`, so the approval dialog always reaches you. Read it — `scripts/plan-review-gate.ts` plus
-the `plan-review-{transcript,round,plan,deny}.ts` modules it imports, each under 200 lines.
+the `plan-review-{transcript,round,plan,sections,file,deny}.ts` modules it imports, each under 200 lines.
 
 If you would rather not run repo code in your sessions, delete `.claude/settings.json`.
 Everything else under `.claude/` (skills, agents, review criteria) is documentation and

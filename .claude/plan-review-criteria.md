@@ -41,7 +41,7 @@ Three parts are exempt from both rules — never a line copied verbatim, never d
 - ✅/⚠️/❌ Verification/tests — does the plan name the commands its changes need, and do its unit tests meet the contract in `CLAUDE.md` § Commands? Layout changes additionally face the geometry bar in `checks.md` § "Style & Conventions".
 - ✅/⚠️/❌ Rollback / reversibility
 - ✅/⚠️/❌ Affected files named concretely
-- ✅/⚠️/❌ Problem statement & alternatives verdict — `.claude/plan-alternatives-criteria.md` §§ "Problem statement", "Files", "Comparison & verdict"
+- ✅/⚠️/❌ Problem statement & alternatives verdict — `.claude/plan-alternatives-criteria.md` §§ "Problem statement", "Files", "Context", "Comparison & verdict"
 
 ## Notes App / Project Invariants (✅/⚠️/❌/n/a)
 

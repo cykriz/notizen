@@ -1,6 +1,7 @@
 This plan has not been through the automatic plan review yet. **Missing: {{STATUS}}.** Work through the
 steps below that are still missing, in this order — they do not replace any step of your planning, they
 come before it. What the plan sections must contain lives only in `.claude/plan-alternatives-criteria.md`.
+Measurements and explanations go into `## Context` (criteria file § "Context").
 
 1. **Plan sections.** The plan `{{PLAN_PATH}}` needs a `## Problem` section and a `## Files` section in the
    format of the criteria file § "Problem statement" and § "Files". If `## Problem` was missing, add both and

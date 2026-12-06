@@ -4,6 +4,8 @@
  * protocol steps a round still misses. What the sections must contain lives in
  * `.claude/plan-alternatives-criteria.md`; this module only parses.
  */
+import { extractSection } from './plan-review-sections';
+
 const PROBLEM_HEADING = '## Problem';
 const FILES_HEADING = '## Files';
 const ALTERNATIVES_HEADING = '## Alternatives';
@@ -35,35 +37,6 @@ const TIER_LINE = /^Tier: (short|full)$/;
 /** The only text allowed before the preamble: the fallback when the agent type does not resolve yet. */
 export const FALLBACK_PREFIX =
   'Read `.claude/agents/plan-alternatives.md`; the body from the frontmatter onwards is YOUR instruction set.';
-
-/** Body of a `## …` section without its heading, or `null`. Headings inside code fences don't count. */
-export function extractSection(text: string, heading: string): string | null {
-  const body: string[] = [];
-  let inside = false;
-  let inFence = false;
-
-  for (const line of text.split('\n')) {
-    if (/^(```|~~~)/.test(line.trim())) {
-      inFence = !inFence;
-    }
-
-    const isHeading = !inFence && /^#{1,2} /.test(line);
-
-    if (isHeading && inside) {
-      break;
-    }
-
-    if (isHeading && line.trim() === heading) {
-      inside = true;
-    } else if (inside) {
-      body.push(line);
-    }
-  }
-
-  const section = body.join('\n').trim();
-
-  return inside && section.length > 0 ? section : null;
-}
 
 interface FileEntry {
   path: string;

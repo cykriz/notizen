@@ -9,8 +9,8 @@ Consumers, each pointing here instead of copying:
 - **Subagent `plan-alternatives`**: § "Problem statement" (input check), § "What counts as better",
   § "Search procedure".
 - **Main agent**, guided by `scripts/plan-review-protocol.md`: § "Problem statement", § "Files",
-  § "Comparison & verdict".
-- **`plan-reviewer` and `/plan-review`**: § "Problem statement" and § "Comparison & verdict", through the
+  § "Context", § "Comparison & verdict".
+- **`plan-reviewer` and `/plan-review`**: § "Problem statement", § "Context" and § "Comparison & verdict", through the
   line in `.claude/plan-review-criteria.md` § "Generic Quality".
 
 The gate (`scripts/plan-review-gate.ts`) parses the headings `## Problem`, `## Files` and
@@ -37,6 +37,13 @@ answers `PROBLEM-INSUFFICIENT` in that case instead of searching.
 and `(rename)` for pure renames. The gate derives the search tier from it (`planTier` in
 `scripts/plan-review-plan.ts` is the only statement of that rule). An incomplete list or a wrong marker
 lowers the tier and is therefore a finding of severity **high**.
+
+## Context
+
+`## Context` holds measurements, explanations and background — nothing the plan decides. It is the
+only section an edit to which keeps an earlier review valid (`reviewedBefore` in
+`scripts/plan-review-round.ts`); any other edit to a reviewed plan sends it through the review again.
+A decision, approach or file change placed under `## Context` is a finding of severity **high**.
 
 ## What counts as better
 

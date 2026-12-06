@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { denyPayload } from './plan-review-deny';
-import { decide, planNeedsReview } from './plan-review-gate';
+import { planNeedsReview } from './plan-review-file';
+import { decide } from './plan-review-gate';
 import {
   FALLBACK_PREFIX,
   MISSING_STEP,
   type RoundRuns,
   SEARCH_TIER,
   type SearchTier,
-  extractSection,
   hasVerdict,
   missingSteps,
   parseSearchPrompt,
@@ -20,6 +20,7 @@ import {
   renderAltPrompt,
 } from './plan-review-plan';
 import { type RoundReviewState, findAnchorIndex, roundReviewState } from './plan-review-round';
+import { extractSection, withoutSection } from './plan-review-sections';
 import {
   type TranscriptLine,
   findPlanFilePath,
@@ -92,10 +93,11 @@ function searchCall(
   });
 }
 
-function exitPlanModeCall(id: string): string {
+/** `input` as the harness logs it: `plan` + `planFilePath`, filled in after the model's empty call. */
+function exitPlanModeCall(id: string, input?: { plan?: string; planFilePath?: string }): string {
   return JSON.stringify({
     type: 'assistant',
-    message: { content: [{ type: 'tool_use', name: 'ExitPlanMode', id }] },
+    message: { content: [{ type: 'tool_use', name: 'ExitPlanMode', id, input }] },
   });
 }
 
@@ -786,5 +788,87 @@ describe('missingSteps', () => {
     expect(missingSteps(runs({ lastSearchTier: SEARCH_TIER.SHORT }), COMPLETE_PLAN)).toEqual([
       MISSING_STEP.ALTERNATIVES_SEARCH,
     ]);
+  });
+});
+
+describe('decide carries an earlier review over Context-only edits', () => {
+  const APPROACH = '## Approach\nIndex rebuilt on every write.';
+  const reviewed = planText('## Context\nMeasured: 40 ms.', APPROACH, BIG_FILES, VERDICT);
+  const read = (text: string) => () => text;
+
+  /** Round 1 reviews `plan` and calls `ExitPlanMode` with it; round 2 opens with a new user turn. */
+  function priorRound(plan: string | undefined, opts: { reviewer?: boolean; path?: string } = {}): string[] {
+    return [
+      planMode(),
+      userTurn(),
+      searchCall(),
+      ...(opts.reviewer === false ? [] : [agentCall('plan-reviewer')]),
+      exitPlanModeCall('toolu_exit1', { plan, planFilePath: opts.path ?? PLAN }),
+      toolResult('toolu_exit1', 'User chose to stay in plan mode'),
+      userTurn('add the measurements'),
+    ];
+  }
+
+  test('only ## Context changed → skip', () => {
+    const edited = reviewed.replace('40 ms', '38 ms, p95 61 ms');
+
+    expect(decide({}, transcript(...priorRound(reviewed)), NEEDS_REVIEW, read(edited)).kind).toBe('skip');
+  });
+
+  test.each([
+    ['## Approach changed', reviewed.replace('every write', 'every read')],
+    ['## Files changed', reviewed.replace('`lib/b.ts`', '`lib/c.ts`')],
+    ['a new section', `${reviewed}\n\n## Risks\nNone.`],
+    ['text before the first heading', `Draft\n${reviewed}`],
+  ])('%s → deny with plan-review', (_, edited) => {
+    expect(decide({}, transcript(...priorRound(reviewed)), NEEDS_REVIEW, read(edited))).toMatchObject({
+      kind: 'deny',
+      missing: [MISSING_STEP.PLAN_REVIEW],
+    });
+  });
+
+  test.each([
+    ['the earlier call carries no plan', priorRound(undefined)],
+    ['the earlier call is for another plan', priorRound(reviewed, { path: '/other/plan.md' })],
+    ['the plan was never reviewed', priorRound(reviewed, { reviewer: false })],
+  ])('negative control: %s → deny', (_, lines) => {
+    expect(decide({}, transcript(...lines), NEEDS_REVIEW, read(reviewed)).kind).toBe('deny');
+  });
+
+  test('negative control: the earlier round missed its verdict → deny', () => {
+    const unvoted = reviewed.replace(VERDICT, '## Alternatives\nnone');
+
+    expect(decide({}, transcript(...priorRound(unvoted)), NEEDS_REVIEW, read(unvoted)).kind).toBe('deny');
+  });
+
+  test('transitive: a round that passed by carry-over still leads back to the review', () => {
+    const second = reviewed.replace('40 ms', '38 ms');
+    const third = reviewed.replace('40 ms', '35 ms');
+    const lines = transcript(
+      ...priorRound(reviewed),
+      exitPlanModeCall('toolu_exit2', { plan: second, planFilePath: PLAN }),
+      toolResult('toolu_exit2', 'User chose to stay in plan mode'),
+      userTurn('one more number'),
+    );
+
+    expect(decide({}, lines, NEEDS_REVIEW, read(third)).kind).toBe('skip');
+  });
+});
+
+describe('withoutSection', () => {
+  test('drops the section with its ### subsections, keeps the rest', () => {
+    const text = '# Plan\nintro\n## Context\nwhy\n### Data\n40 ms\n## Approach\ndo it';
+
+    expect(withoutSection(text, '## Context')).toBe('# Plan\nintro\n## Approach\ndo it');
+  });
+
+  test('a fenced heading is not a section', () => {
+    const text = '## Approach\n```\n## Context\n```\ndo it';
+
+    expect(withoutSection(text, '## Context')).toBe(text);
+  });
+
+  test('only the first matching section is removed', () => {
+    expect(withoutSection('## Context\na\n## Context\nb', '## Context')).toBe('## Context\nb');
   });
 });

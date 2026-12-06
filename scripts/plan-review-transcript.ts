@@ -22,6 +22,9 @@ const contentPartSchema = z.object({
     .object({
       subagent_type: z.string().optional().catch(undefined),
       prompt: z.string().optional().catch(undefined),
+      // `ExitPlanMode` as logged: the harness fills in the plan text and path, not the model.
+      plan: z.string().optional().catch(undefined),
+      planFilePath: z.string().optional().catch(undefined),
     })
     .optional()
     .catch(undefined),

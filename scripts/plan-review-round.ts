@@ -2,7 +2,15 @@
  * Where the current plan mode round begins, and what happened inside it. Built on the line-level readers
  * in `plan-review-transcript.ts`; the decision it feeds lives in `plan-review-gate.ts`.
  */
-import { type RoundRuns, type SearchFrame, parseSearchPrompt } from './plan-review-plan';
+import {
+  type MissingStep,
+  type RoundRuns,
+  type SearchFrame,
+  missingSteps,
+  parseSearchPrompt,
+  problemSection,
+} from './plan-review-plan';
+import { withoutSection } from './plan-review-sections';
 import {
   type ContentPart,
   type TranscriptLine,
@@ -134,4 +142,36 @@ export function carryOverSearch(state: RoundReviewState, problem: string | null)
   }
 
   return { ...state, lastSearchIndex: prior.index, lastSearchTier: prior.tier };
+}
+
+/** The gate's rule for "this round is reviewed": every step since the anchor, or carried over. */
+export function missingFor(state: RoundReviewState, planText: string): MissingStep[] {
+  return missingSteps(carryOverSearch(state, problemSection(planText)), planText);
+}
+
+const CONTEXT_HEADING = '## Context';
+
+/**
+ * Whether an earlier `ExitPlanMode` call already carried this plan, reviewed, with only `## Context`
+ * differing. The text is the copy the harness logs with each call (the model sends `{}`), and "reviewed"
+ * is `missingFor` replayed on the transcript up to that call — so a call that passed only through
+ * this carry-over does not count itself, but the reviewed call it matched still does.
+ */
+export function reviewedBefore(lines: TranscriptLine[], planFilePath: string, planText: string): boolean {
+  const scope = withoutSection(planText, CONTEXT_HEADING);
+
+  return lines.some((line, i) =>
+    contentParts(line).some((part) => {
+      const plan = part.input?.plan;
+
+      if (part.type !== 'tool_use' || part.name !== EXIT_PLAN_MODE || plan === undefined) {
+        return false;
+      }
+
+      if (part.input?.planFilePath !== planFilePath || withoutSection(plan, CONTEXT_HEADING) !== scope) {
+        return false;
+      }
+
+      return missingFor(roundReviewState(lines.slice(0, i)), plan).length === 0;
+    }));
 }
