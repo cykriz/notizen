@@ -3,12 +3,7 @@
 import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-
-export interface HeadingItem {
-  level: number;
-  text: string;
-  line: number;
-}
+import { extractHeadings, type HeadingItem } from '@/lib/noteHeadings';
 
 interface NoteOutlineProps {
   content?: string;
@@ -19,41 +14,6 @@ interface NoteOutlineProps {
   // that want to scroll a rendered preview without recounting headings.
   onHeadingClick?: (line: number, index: number) => void;
   className?: string;
-}
-
-export function extractHeadings(markdown: string): HeadingItem[] {
-  const lines = markdown.split('\n');
-  const headings: HeadingItem[] = [];
-  let fence: string | null = null;
-
-  for (let i = 0; i < lines.length; i++) {
-    const fenceMatch = /^(```+|~~~+)/.exec(lines[i]);
-    if (fenceMatch) {
-      const marker = fenceMatch[1];
-      if (fence === null) {
-        fence = marker[0];
-      } else if (marker.startsWith(fence)) {
-        fence = null;
-      }
-
-      continue;
-    }
-
-    if (fence !== null) {
-      continue;
-    }
-
-    const match = /^(#{1,6})\s+(.+)$/.exec(lines[i]);
-    if (match) {
-      headings.push({
-        level: match[1].length,
-        text: match[2].replace(/[*_`~[\]]/g, ''),
-        line: i,
-      });
-    }
-  }
-
-  return headings;
 }
 
 const LEVEL_INDENT: Record<number, string> = {

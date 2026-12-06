@@ -135,3 +135,31 @@ describe('conditional GET (If-None-Match declared)', () => {
     expect(res.headers.get('ETag')).toBeNull();
   });
 });
+
+describe('project (narrowing after validation)', () => {
+  const Row = z.strictObject({ id: z.string(), n: z.number() });
+  const list = (rows: unknown[]) => route({
+    access: 'public',
+    summary: 'project',
+    query: z.object({ only: z.string().optional() }),
+    responses: { 200: z.array(Row) },
+    project: (body, query) => (query.only === undefined ? body : (body as { id: string }[]).map(({ id }) => ({ id }))),
+  }, ({ reply }) => reply(200, rows as z.input<typeof Row>[]));
+  const get = (handler: ReturnType<typeof list>, qs = '') => handler(new NextRequest(`http://localhost/x${qs}`), { params: Promise.resolve({}) });
+
+  test('the projected reply is sent; without the parameter the body is unchanged', async () => {
+    const handler = list([{ id: 'a', n: 1 }]);
+    expect(await (await get(handler, '?only=id')).json()).toEqual([{ id: 'a' }]);
+    expect(await (await get(handler)).json()).toEqual([{ id: 'a', n: 1 }]);
+  });
+
+  test('negative control — the full body is still validated before projecting', async () => {
+    const original = console.error;
+    console.error = () => undefined;
+    try {
+      expect((await get(list([{ id: 'a' }]), '?only=id')).status).toBe(500);
+    } finally {
+      console.error = original;
+    }
+  });
+});

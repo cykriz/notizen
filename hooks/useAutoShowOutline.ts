@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import type { MarkdownEditorHandle } from '@/hooks/useMarkdownEditorHandle';
-import { extractHeadings } from '@/components/NoteOutline';
+import { extractHeadings } from '@/lib/noteHeadings';
 
 interface UseAutoShowOutlineOptions {
   noteId: string;

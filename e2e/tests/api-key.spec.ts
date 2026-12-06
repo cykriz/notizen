@@ -91,6 +91,44 @@ test.describe('API key', () => {
     expect(help).not.toBe(spec);
   });
 
+  test('todos: quadrant/completed filters and fields projection', async () => {
+    const title = `Filter todo ${String(Date.now())}`;
+    const created = (await (await keyApi.post('/api/todos', { data: { title, quadrant: 'inbox' } })).json()) as { id: string };
+
+    const open = (await (await keyApi.get('/api/todos?quadrant=inbox&completed=false&fields=title')).json()) as Record<string, unknown>[];
+    expect(open).toContainEqual({ id: created.id, title });
+    expect(open.every((todo) => Object.keys(todo).every((key) => key === 'id' || key === 'title'))).toBe(true);
+
+    const done = (await (await keyApi.get('/api/todos?completed=true')).json()) as { id: string }[];
+    expect(done.map((todo) => todo.id)).not.toContain(created.id);
+    const column = (await (await keyApi.get('/api/todos?quadrant=do')).json()) as { id: string }[];
+    expect(column.map((todo) => todo.id)).not.toContain(created.id);
+
+    expect((await keyApi.get('/api/todos?fields=title,secret')).status()).toBe(400);
+    expect((await keyApi.get('/api/todos?completed=yes')).status()).toBe(400);
+  });
+
+  test('notes: head and section read part of a note, after the scope check', async ({ request }) => {
+    const body = '# Projekt\nIntro\n## Plan\nSchritt 1\n## Offen\nFragen';
+    const inScope = await createWithCookie(request, 'Section note', [tag('x')], body);
+    const privat = await createWithCookie(request, 'Section privat', ['privat'], body);
+
+    const section = (await (await keyApi.get(`/api/notes/${inScope.id}?section=plan`)).json()) as Record<string, unknown>;
+    expect(section.excerpt).toBe('## Plan\nSchritt 1');
+    expect(section.truncated).toBe(true);
+    expect(section).not.toHaveProperty('content');
+    const head = (await (await keyApi.get(`/api/notes/${inScope.id}?head=9`)).json()) as Record<string, unknown>;
+    expect(head.excerpt).toBe('# Projekt');
+
+    const full = (await (await keyApi.get(`/api/notes/${inScope.id}`)).json()) as Note;
+    expect(full.content).toBe(body);
+
+    expect((await keyApi.get(`/api/notes/${inScope.id}?section=Nope`)).status()).toBe(400);
+    expect((await keyApi.get(`/api/notes/${inScope.id}?head=0`)).status()).toBe(400);
+    expect((await keyApi.get(`/api/notes/${privat.id}?section=Plan`)).status()).toBe(404);
+    expect((await keyApi.get(`/api/notes/${privat.id}?section=Nope`)).status()).toBe(404);
+  });
+
   test('excluded operations reject the key', async () => {
     expect((await keyApi.get('/api/user/settings')).status()).toBe(401);
     expect((await keyApi.delete('/api/trash/note')).status()).toBe(401);

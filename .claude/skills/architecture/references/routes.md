@@ -7,11 +7,11 @@ Reference of the `architecture` skill. Loaded for changes to `app/api/**`, `app/
 ```
 app/api/notes/route.ts              → GET, POST
 app/api/notes/search/route.ts       → GET (?q=&tag=&limit= — full-text, short hits; without q: list mode, up to `limit` notes under tag; lib/noteSearch.ts)
-app/api/notes/[id]/route.ts         → GET, PUT, DELETE
+app/api/notes/[id]/route.ts         → GET (?head=&section= — part of the body as `excerpt`, no `content`; unknown section 400; lib/noteSection.ts), PUT, DELETE
 app/api/notes/[id]/attachments/     → GET, POST
 app/api/notes/[id]/attachments/[attId]/ → DELETE
 app/api/notes/[id]/attachments/[attId]/download/ → GET
-app/api/todos/route.ts              → GET, POST
+app/api/todos/route.ts              → GET (?quadrant=&completed=&fields= — row filters in the handler, `fields` projected by route()'s `project` after validation), POST
 app/api/todos/[id]/route.ts         → GET, PUT, DELETE
 app/api/trash/route.ts              → GET (notes + todos in one payload)
 app/api/trash/[type]/route.ts       → DELETE (empty one kind)
@@ -47,13 +47,14 @@ Every route method is declared through `route()` (`lib/apiRoute.ts`, `rawRoute()
 - `lib/apiManifest.ts` — `API_ROUTES`: path template → route module namespace, read lazily by the spec
 - `lib/apiContract.test.ts` — imports every `app/api/**/route.ts`; checks contracts, manifest vs. files, `KEY_OPERATIONS`/`PUBLIC_OPERATIONS` (hand-written, so widening the key takes a second edit there), `scopedNote` on every key op under a note id, spec == key ops — each with a negative control
 - `lib/entitySchemas.ts` — strict (`z.strictObject`) response shapes, incl. `ErrorSchema`, `SuccessSchema`, the 409 shapes `NoteConflictSchema` / `TodoConflictSchema` and `NoteSearchHitSchema`; `lib/types.ts` derives the entity types from them, `lib/schemas.ts` the tolerant client readers
-- `lib/apiSchemas.ts` — request inputs of the routes: bodies, `NoteSearchQuerySchema`, `ExpectedVersionHeaders`, `TrashTypeSchema` (the `[type]` enum of the three trash routes)
+- `lib/apiSchemas.ts` — request inputs of the routes: bodies, `NoteSearchQuerySchema`, `NoteReadQuerySchema`, `TodoListQuerySchema`, `ExpectedVersionHeaders`, `EtagHeaders`, `TrashTypeSchema` (the `[type]` enum of the three trash routes)
 - `lib/apiScope.ts` — tag scope, pure: `getApiTagScope`, `isNoteInScope` (the only scope predicate; empty scope = nothing), `filterNotesForCtx`, `scopeNoteInput` (normalizes key-written tags, places new ones under the scope, keeps the tags the note already carries — `session.note` — adds the scope tag if none is left in scope, rejects a key POST with `id`); for the sidebar: `getUiTagScope(username)` (the scope only for `NOTIZEN_API_USER` with a usable key, else `''`), `isScopeNode`, `scopeFirst`
 - `lib/apiSession.ts` — `scopeNoteSession` / `scopeTrashedNoteSession`: the scope check `route()` runs for `scopedNote`, before the body is read and before `findConflict` (whose 409 carries the full note). Out of scope and not found are the same 404. Cookie sessions pass unchanged
 - `lib/openapi.ts` (+ `openapiHelpers.ts`) — builds the document from the manifest: operations with `access: 'key'`, parameters/bodies/responses from the contract schemas, plus the wrapper's standard 400/401 and the scope 404 (`scopedNote`); other 404s are declared in the route's `responses`; `info.description` names the active scope
 - `lib/openapiDedupe.ts` — `dedupe()` turns the inline document into the served one: subtrees deep-equal to a shared entity schema become `$ref`s to `components.schemas`, response objects used twice or more move to `components.responses` (`R<status>_<n>`); `resolve()` inverts it, and `openapiDedupe.test.ts` requires `resolve(served) == inline`
 - `lib/apiEtag.ts` — conditional GET: a contract whose `headers` declare `If-None-Match` (`EtagHeaders`, `lib/apiSchemas.ts`) gets an `ETag` (`"v<API_VERSION>-<sha256 of the bytes sent>"`) on every 200 and a body-less 304 on a match — applied in `attach()` for `route()` and `rawRoute()` alike, and documented by `operationDoc` on the same predicate `hasEtag()`. Used by `/api/openapi.json` and `/api/help`. Tests: `lib/apiEtag.test.ts`, `lib/apiRoute.test.ts`
 - `lib/openapiCompact.ts` — `renderCompact()` renders the served document as text for `GET /api/help`: header (`info`), one line per operation (`METHOD path | summary | params | body fields | statuses`) plus its description, shared schemas once; `openapiCompact.test.ts` checks per operation block that every parameter, status code and description of the full spec is in it
+- `lib/noteSection.ts` — `noteSection`/`noteExcerpt` for `GET /api/notes/{id}?section=&head=`, on top of `extractHeadings` (`lib/noteHeadings.ts`, the fence-aware heading scan shared with the outline). Tests: `lib/noteSection.test.ts`
 - `lib/noteSearch.ts` (+ `noteSearchConstants.ts`) — `searchNotes`, exact substring search with snippet, and `listNotesUnderTag`, the list mode without a query (newest first, snippet = body start); deliberately separate from the palette's fuzzy `rankByQuery`
 
 **Review rule — a diff touching the files above or `app/api/**` must keep the contract true:**

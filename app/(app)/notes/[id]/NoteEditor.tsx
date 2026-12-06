@@ -19,7 +19,8 @@ import { useData } from '../../dataContext';
 import { NoteHeader } from './NoteHeader';
 import { NoteAttachments } from './NoteAttachments';
 import { SaveIndicator } from './SaveIndicator';
-import { NoteOutline, extractHeadings } from '@/components/NoteOutline';
+import { NoteOutline } from '@/components/NoteOutline';
+import { extractHeadings } from '@/lib/noteHeadings';
 
 interface NoteEditorProps {
   note: Note;

@@ -3,7 +3,7 @@ import { IF_NONE_MATCH } from './apiKeyConstants';
 import { SYNC_ENTITY } from './constants';
 import { TodoQuadrantInputSchema } from './quadrantAlias';
 import { NOTE_SEARCH_DEFAULT_LIMIT, NOTE_SEARCH_MAX_LIMIT } from './noteSearchConstants';
-import { COMPLETED_DESCRIPTION, QUADRANT_DESCRIPTION } from './entitySchemas';
+import { ApiTodoSchema, COMPLETED_DESCRIPTION, QUADRANT_DESCRIPTION } from './entitySchemas';
 import { normalizeTagPath } from './tagTree';
 
 // Request inputs of the API-key routes. route() (lib/apiRoute.ts) validates with
@@ -86,4 +86,25 @@ export const RangeHeaders = z.object({ Range: z.string().optional().describe('Si
 // Conditional GET (lib/apiEtag.ts): declaring this header is what turns ETag/304 on.
 export const EtagHeaders = z.object({
   [IF_NONE_MATCH]: z.string().optional().describe('ETag of the copy you already have; unchanged → 304 without body'),
+});
+
+// GET /api/notes/{id}: read part of a note (lib/noteSection.ts). Without either the
+// reply is the full note, as before.
+export const NoteReadQuerySchema = z.object({
+  head: z.coerce.number().int().min(1).optional()
+    .describe('Only the first <head> characters of the body (applied after section); the reply then carries `excerpt` instead of `content`'),
+  section: z.string().trim().min(1).optional()
+    .describe('Only the part under this heading (case-insensitive, first match) up to the next heading of the same or a higher level; '
+      + 'the reply then carries `excerpt` instead of `content`. An unknown heading answers 400 "Section not found"'),
+});
+
+// GET /api/todos filters. `fields` is applied after the full list passed its schema
+// (route() project), so the declared 200 stays the strict Todo[].
+const TODO_FIELDS = ApiTodoSchema.keyof().options;
+export const TodoListQuerySchema = z.object({
+  quadrant: TodoQuadrantInputSchema.optional().describe(`Only todos in this column. ${QUADRANT_DESCRIPTION}`),
+  completed: z.enum(['true', 'false']).optional().describe(`Only done (true) or open (false) todos; ${COMPLETED_DESCRIPTION}`),
+  fields: z.string().optional()
+    .refine((value) => value === undefined || value.split(',').every((f) => (TODO_FIELDS as string[]).includes(f.trim())), 'Unknown field in fields')
+    .describe(`Comma-separated fields to return, e.g. "title,quadrant"; each todo then holds only id plus these. One of: ${TODO_FIELDS.join(', ')}`),
 });

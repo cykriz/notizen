@@ -48,6 +48,9 @@ interface Definition<A extends Access, P, Q, H, B, F, R> {
   form?: F;
   scopedNote?: A extends 'key' ? ScopedNote<Out<P>> : never;
   responses: R;
+  // Narrows a 200 AFTER it passed its schema (GET /api/todos?fields=), so the
+  // declared schema stays strict and a handler bug cannot hide behind a partial one.
+  project?: (body: unknown, query: Out<Q>) => unknown;
 }
 
 interface Context<A extends Access, P, Q, H, B, F> {
@@ -91,7 +94,8 @@ export function route<A extends Access, R extends Responses, P extends Schema = 
     }
 
     // The ORIGINAL body: zod's output would silently drop fields.
-    return NextResponse.json(result.body, { status: result.status });
+    const sent = result.status === 200 && definition.project ? definition.project(result.body, ctx.query as Out<Q>) : result.body;
+    return NextResponse.json(sent, { status: result.status });
   });
 }
 

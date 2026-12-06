@@ -32,6 +32,13 @@ export const ApiNoteSchema = ApiNoteSummarySchema.extend({
   attachments: z.array(ApiAttachmentSchema),
 });
 
+// GET /api/notes/{id} with head/section: the part in `excerpt`, and no `content` —
+// so a client that PUTs the object back cannot replace the body with the excerpt.
+export const ApiNoteExcerptSchema = ApiNoteSchema.omit({ content: true }).extend({
+  excerpt: z.string().describe('The requested part of the body (section, then head) — not the full body'),
+  truncated: z.boolean().describe('true = the full body is longer than the excerpt'),
+});
+
 // The UI names of the quadrant values — in requests AND responses, so a client
 // reading a list knows which column "do" is.
 export const QUADRANT_DESCRIPTION = 'Column: "inbox" = "Eingang", "do" = "Erledigen" (at most 3 open)';

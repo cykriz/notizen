@@ -5,7 +5,7 @@ import { SPEECH_CHUNK_MAX } from './ttsConstants';
 // A regex/line-scan rather than a real markdown parser: read-aloud only needs
 // natural-sounding text, not structural fidelity, and this avoids adding a
 // parser dependency. Mirrors the fenced-code tracking in extractHeadings
-// (components/NoteOutline.tsx).
+// (lib/noteHeadings.ts).
 
 function stripBlockMarkers(line: string): string {
   let s = line.trimEnd();

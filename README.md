@@ -282,6 +282,10 @@ fails when it drops an operation, parameter, status code or description. Both de
 an `ETag` (API version plus a hash of the bytes sent); a request with that tag in `If-None-Match`
 gets `304 Not Modified` without a body.
 
+Two reads can be narrowed: `GET /api/todos?quadrant=&completed=&fields=` filters the list and
+returns only the named fields, and `GET /api/notes/{id}?section=&head=` returns one section or the
+start of a note as `excerpt` (without `content`, so it cannot be written back as the full body).
+
 Cookie-only endpoints (the app itself; not reachable with an API key):
 
 ```
