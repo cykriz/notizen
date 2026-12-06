@@ -81,12 +81,18 @@ These are the user's conventions, not API facts.
 **Skills.** The user keeps reusable prompts as notes tagged `<scope>/skills` (a "skill" here is such
 a note, not a Claude skill). "Führe Skill X aus …" (or "starte Skill X", "/X" naming no Claude skill):
 1. List the notes under `<scope>/skills` in one call (the search's list mode, with the maximum
-   limit) — title and body start, no full bodies.
+   limit) — title and body start, no full bodies. A skill's sub-notes (references, scripts) live
+   under `<scope>/skill-teile/<name>/…`, so this list holds only the skills themselves.
 2. Pick the note whose title best matches X; the name the user says may differ slightly ("Tagesablauf"
    for "Prompt: Tagesplan"). Several fit equally or none → ask in one sentence, listing the titles.
-3. Load that note in full and follow its body as the instruction for this turn. Values the user gives
-   ("Morgen: Büro") fill the note's parameter lines (`ZIELTAG: morgen`, `BÜRO: ja`); unnamed ones keep
-   the note's defaults.
+3. Load that note in full, without its sub-notes, and follow its body as the instruction for this
+   turn. Load a sub-note only when the skill names it for the current step, and then only the
+   section it names. Values the user gives ("Morgen: Büro") fill the note's parameter lines
+   (`ZIELTAG: morgen`, `BÜRO: ja`); unnamed ones keep the note's defaults.
+4. Scripts live only in sub-notes, one code block each, and go to disk through a shell pipe, never
+   through the context; read one only when it is to be changed.
+5. Before creating or changing a skill note, load the note tagged `<scope>/skill-teile/_anleitung`
+   (list mode on that tag): how skill notes are written so that a run stays small.
 
 **Scope.** A 404 on a note means "not found or outside the scope": never work around it, and
 never tell the user such a note was deleted. If the description says no scope is configured, tell the
