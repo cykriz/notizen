@@ -71,6 +71,18 @@ async function bounds(locator: Locator): Promise<{ left: number; right: number }
   return { left: box.x, right: box.x + box.width };
 }
 
+/** The breadcrumb label shows its folder in full: not ellipsized, and not painted over the
+ *  delete button. Geometry and scrollWidth, since a text/visibility check passes either way. */
+async function expectLabelInFull(page: Page, label: Locator): Promise<void> {
+  expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+  const deleteFolder = page.getByRole('button', { name: TAG_FOLDER_DELETE_LABEL, exact: true });
+  await expect(deleteFolder).toBeInViewport();
+  const [labelBox, deleteBox] = await Promise.all([bounds(label), bounds(deleteFolder)]);
+  // 1px of tolerance for subpixel layout rounding.
+  expect(labelBox.right).toBeLessThanOrEqual(deleteBox.left + 1);
+}
+
 test.describe('Tag breadcrumb', () => {
   let hydrationErrors: string[];
 
@@ -91,6 +103,7 @@ test.describe('Tag breadcrumb', () => {
   // shortfall between them, so on a deep path BOTH were ellipsized — the current
   // folder included. Geometry and scrollWidth are the assertions: a text/visibility
   // check passes even while the label is cut off or painted over the delete button.
+  // The label wraps rather than having to fit one line — see the next test.
   test('a deeply nested path shows its current folder in full', async ({ page }) => {
     await createNoteWithTag(page, 'Tiefe Notiz', 'Inhalt.', DEEP_TAG);
 
@@ -104,14 +117,21 @@ test.describe('Tag breadcrumb', () => {
     }
 
     // The point of the whole change: the label is not ellipsized.
-    const overflow = await label.evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+    await expectLabelInFull(page, label);
+  });
 
-    const deleteFolder = page.getByRole('button', { name: TAG_FOLDER_DELETE_LABEL, exact: true });
-    await expect(deleteFolder).toBeInViewport();
-    const [labelBox, deleteBox] = await Promise.all([bounds(label), bounds(deleteFolder)]);
-    // 1px of tolerance for subpixel layout rounding.
-    expect(labelBox.right).toBeLessThanOrEqual(deleteBox.left + 1);
+  // "mentale gesundheit" fits on one line with macOS's system font and missed by 8px on
+  // Linux's, so the test above caught a lost wrap only on CI. One word wider than the
+  // sidebar in any font fails everywhere unless the label wraps (and breaks inside words).
+  // Depth 2, so both chevrons and the delete button share the row — its narrowest form.
+  test('a folder name wider than the sidebar wraps instead of being cut off', async ({ page }) => {
+    const longLeaf = 'x'.repeat(60);
+    const path = `persönlich/${longLeaf}`;
+    await createNoteWithTag(page, 'Lange Notiz', 'Inhalt.', path);
+
+    const label = currentLabel(page, path);
+    await expect(label).toHaveText(longLeaf, { timeout: 15_000 });
+    await expectLabelInFull(page, label);
   });
 
   test('the path menu jumps straight to any ancestor', async ({ page }) => {
