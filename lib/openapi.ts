@@ -1,5 +1,6 @@
 import { API_ROUTES } from './apiManifest';
 import { getContract, HTTP_METHODS } from './apiRoute';
+import { dedupe } from './openapiDedupe';
 import { operationDoc, type JsonSchema } from './openapiHelpers';
 
 // The OpenAPI 3.1 document of the API-key surface (GET /api/openapi.json), built
@@ -37,12 +38,18 @@ function keyPaths(): Record<string, Record<string, JsonSchema>> {
   return paths;
 }
 
-export function buildOpenApiSpec(scope: string): Record<string, unknown> {
+/** Every schema written out in place — the reference document dedupe() must reproduce. */
+export function buildInlineSpec(scope: string) {
   return {
     openapi: '3.1.0',
     info: { title: 'Notizen API', version: '1', description: describeScope(scope) },
-    components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } },
+    components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } } as JsonSchema,
     security: [{ bearer: [] }],
     paths: keyPaths(),
   };
+}
+
+/** What GET /api/openapi.json serves: the inline spec with repeated shapes as $refs. */
+export function buildOpenApiSpec(scope: string): ReturnType<typeof buildInlineSpec> {
+  return dedupe(buildInlineSpec(scope));
 }

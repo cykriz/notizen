@@ -5,6 +5,7 @@ import { API_ROUTES } from './apiManifest';
 import { getContract, HTTP_METHODS, route, type Access } from './apiRoute';
 import { CreateTodoSchema } from './apiSchemas';
 import { buildOpenApiSpec } from './openapi';
+import { resolve } from './openapiDedupe';
 import { toSchema } from './openapiHelpers';
 
 // Keeps every API route, the manifest and the API-key surface in step. Each check is
@@ -156,7 +157,8 @@ describe('API contract', () => {
   });
 
   test('the spec carries every fact the notizen-api skill defers to it', () => {
-    expect(missingGuidance(buildOpenApiSpec('x'))).toEqual([]);
+    // Resolved: the GET /api/todos texts live in the Todo component behind a $ref.
+    expect(missingGuidance(resolve(buildOpenApiSpec('x')))).toEqual([]);
     // The skill tells the user what is missing when the spec reports no scope.
     expect((buildOpenApiSpec('') as { info: { description: string } }).info.description).toContain('No tag scope is configured');
   });
@@ -200,7 +202,7 @@ describe('API contract', () => {
     });
 
     test('a spec that drops a fact the skill relies on', () => {
-      const spec = buildOpenApiSpec('x') as { paths: Record<string, Record<string, { description?: string }>> };
+      const spec = resolve(buildOpenApiSpec('x')) as { paths: Record<string, Record<string, { description?: string }>> };
       delete spec.paths['/api/notes/{id}'].put.description;
       expect(missingGuidance(spec)).toEqual([
         'PUT /api/notes/{id} no longer says "re-apply the change to it and retry once"',
