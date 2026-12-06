@@ -61,7 +61,7 @@ Every route method is declared through `route()` (`lib/apiRoute.ts`, `rawRoute()
 - A route method not declared through `route()`/`rawRoute()`, or one that reads input (`request.json()`, search params, headers) around its contract instead of declaring it, is a finding — the spec cannot see it
 - `rawRoute` is only for binary responses and generated `text/plain` views (`/api/help`); a JSON reply through it escapes validation
 - `summary`, `description`, `.describe()` texts and `info.description` must match the changed behaviour (fields, status codes, scope rules)
-- A changed workflow (conflict handling, scope, required fields) goes into the spec texts (`summary`/`description`/`.describe()`) and README › Authentication — never into the `notizen-api` skill, which names no endpoint and defers every API fact to the spec. A spec text the skill relies on is pinned in `SKILL_RELIES_ON` (`lib/apiContract.test.ts`); the skill itself changes only for the user's conventions
+- A changed workflow (conflict handling, scope, required fields) goes into the spec texts (`summary`/`description`/`.describe()`) and README › Authentication — never into the `notizen-api` skill, which names no endpoint and defers every API fact to the spec. A spec text the skill relies on is pinned in `SKILL_RELIES_ON` (`lib/apiContract.test.ts`); the skill itself changes only for its generic rules and its routing to the conventions note it names; the user's conventions themselves are edited in that note
 - Severity: `.claude/review/checks.md` § "Severity Floors" (stale API docs for key operations)
 
 ## Server Actions

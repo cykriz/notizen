@@ -109,7 +109,8 @@ async function routeFiles(): Promise<string[]> {
 const ok = route({ access: 'key', summary: 's', responses: { 200: z.null() } }, ({ reply }) => reply(200, null));
 
 // The notizen-api skill names no endpoint and defers every API fact to the spec.
-// These are the facts a client cannot work correctly without; each must stay in it.
+// These are the facts a client cannot work correctly without, whether the skill or the
+// conventions note it routes to relies on them; each must stay in it.
 const SKILL_RELIES_ON = [
   { where: 'info.description', text: 'Notes outside the scope answer 404' },
   { where: 'info.description', text: 'Every tag the key assigns is placed under the scope; tags a note already carries stay unchanged' },

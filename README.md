@@ -398,8 +398,9 @@ app generates itself (`.auth/secret.key`, `.auth/users.json`, `.shares/shares.js
 under `NOTES_ROOT`.
 
 **Claude.** The `notizen-api` skill (`.claude/skills/notizen-api/`) tells a Claude Code
-session to read the spec first and how to work with notes and todos. Set `NOTIZEN_URL` and
-`NOTIZEN_API_KEY` in the session's environment — for a cloud session started from the phone,
+session to read the spec first; personal conventions (where captures go, which todos count,
+skills stored as notes) come from a conventions note in the app that the skill names. Set
+`NOTIZEN_URL` and `NOTIZEN_API_KEY` in the session's environment — for a cloud session started from the phone,
 add your domain under *Allowed domains* and the key as an environment variable or network
 secret. To use the skill outside this repo, symlink it into `~/.claude/skills/`.
 
