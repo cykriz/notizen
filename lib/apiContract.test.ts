@@ -124,6 +124,12 @@ const SKILL_RELIES_ON = [
   { where: 'POST /api/paperless/documents', text: 'inbox tag' },
   { where: 'GET /api/notes/search', text: 'short hits' },
   { where: 'GET /api/notes/search', text: 'List mode: without q, up to `limit` notes on or under tag' },
+  { where: 'GET /api/notes/{id}', text: 'Only the part under this heading' },
+  { where: 'GET /api/notes/{id}', text: 'characters of the body' },
+  { where: 'GET /api/notes/{id}', text: '`excerpt` instead of `content`' },
+  { where: 'GET /api/todos', text: 'Only todos in this column' },
+  { where: 'GET /api/todos', text: 'Only done (true) or open (false) todos' },
+  { where: 'GET /api/todos', text: 'each todo then holds only id plus these' },
 ];
 
 function missingGuidance(spec: Record<string, unknown>): string[] {

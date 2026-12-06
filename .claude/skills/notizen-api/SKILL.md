@@ -48,6 +48,10 @@ These are the user's conventions, not API facts.
 - "Merk dir …" / a quick thought → create a note **without asking about structure**, tagged
   `<scope>/eingang`, title = a short gist, body = the user's own words plus today's date (`TT.MM.JJJJ`).
 - Only if the user names a place ("unter Projekte") file it there directly (`<scope>/projekte`).
+- Reference knowledge Claude writes up from a session (how something is set up, where settings
+  live, how to undo it) goes to `<scope>/memory/<topic>/…`, not to `<scope>/eingang` and not to a
+  project tag — project tags like `<scope>/notizen-app/…` hold only work items (`todo`, `erledigt`).
+  When looking up how something works, search `<scope>/memory/<topic>` first.
 - Every tag you assign is written as `<scope>/…`; never touch a note's personal tags.
 - Organise **only on request** ("räum den Eingang auf"): move notes from `<scope>/eingang`
   into fitting sub-tags, merge duplicates, and keep `<scope>/index` up to date — one line per
@@ -56,15 +60,21 @@ These are the user's conventions, not API facts.
   search snippet often answers on its own.
 
 **Keep the context small when looking something up.**
-1. Search first, with 2–3 terms; load at most 3 hits in full.
-2. Follow links at most 2 levels deep, and only if the answer is still missing.
-3. Rather search again with other terms than load more notes.
+1. Search first, with 2–3 terms; load at most 3 hits.
+2. Read a hit partially first: only the one section that answers, or for a long note only its
+   start (about 1500 characters) — the description says how. Load the full body only when that
+   is not enough, and always before changing a note's body: a partial read carries no body to
+   send back.
+3. Follow links at most 2 levels deep, and only if the answer is still missing.
+4. Rather search again with other terms than load more notes.
 
 **Todos.**
 - "Aktuelle To-dos", "was steht an", "was muss ich tun" = the open todos in the column
-  "Erledigen". List only these, with title and description if present.
+  "Erledigen". List only these, with title and description if present. Fetch them filtered by
+  column and open state, with only these two fields — never the whole list.
 - Open todos in "Eingang" are **not** current: give only their count in one sentence, e.g.
-  "Im Eingang liegen außerdem 3 To-dos." List them only when the user asks for the Eingang.
+  "Im Eingang liegen außerdem 3 To-dos." Count them with a second filtered call that returns only
+  the ids. List them only when the user asks for the Eingang.
 - Done todos only when asked for. If "Erledigen" is empty, say so and give the Eingang count.
 - New todos go into "Eingang" unless the user names "Erledigen".
 
