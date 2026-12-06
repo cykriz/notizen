@@ -1,3 +1,4 @@
+import { API_VERSION } from './apiKeyConstants';
 import { API_ROUTES } from './apiManifest';
 import { getContract, HTTP_METHODS } from './apiRoute';
 import { dedupe } from './openapiDedupe';
@@ -42,7 +43,7 @@ function keyPaths(): Record<string, Record<string, JsonSchema>> {
 export function buildInlineSpec(scope: string) {
   return {
     openapi: '3.1.0',
-    info: { title: 'Notizen API', version: '1', description: describeScope(scope) },
+    info: { title: 'Notizen API', version: API_VERSION, description: describeScope(scope) },
     components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } } as JsonSchema,
     security: [{ bearer: [] }],
     paths: keyPaths(),

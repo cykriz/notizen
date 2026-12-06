@@ -28,6 +28,8 @@ The last line is the status code:
   in one sentence: the server is not reachable from this shell, or its domain is not allowed in
   this environment. Do not retry.
 - `401` → the key is wrong; tell the user, do not retry.
+- `304` (only when you sent `If-None-Match` with the `ETag` of an earlier read) → that copy is
+  still current; keep using it.
 - Any other code but `200` → tell the user the code and stop.
 
 On `200` the body is the API's complete self-description as compact text and the **only**

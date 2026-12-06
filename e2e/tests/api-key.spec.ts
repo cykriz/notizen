@@ -76,6 +76,21 @@ test.describe('API key', () => {
     expect((await anonApi.get('/api/help')).status()).toBe(401);
   });
 
+  test('both descriptions answer 304 for a current ETag, and never without a key', async () => {
+    for (const path of ['/api/help', '/api/openapi.json']) {
+      const first = await keyApi.get(path);
+      const tag = first.headers().etag;
+      expect(tag, path).toMatch(/^"v1-/);
+      expect(first.headers()['cache-control'], path).toBe('private, no-cache');
+      expect((await keyApi.get(path, { headers: { 'If-None-Match': tag } })).status(), path).toBe(304);
+      expect((await anonApi.get(path, { headers: { 'If-None-Match': tag } })).status(), path).toBe(401);
+    }
+
+    const help = (await keyApi.get('/api/help')).headers().etag;
+    const spec = (await keyApi.get('/api/openapi.json')).headers().etag;
+    expect(help).not.toBe(spec);
+  });
+
   test('excluded operations reject the key', async () => {
     expect((await keyApi.get('/api/user/settings')).status()).toBe(401);
     expect((await keyApi.delete('/api/trash/note')).status()).toBe(401);

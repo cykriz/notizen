@@ -3,7 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { rawRoute, route } from './apiRoute';
-import { ExpectedVersionHeaders } from './apiSchemas';
+import { API_VERSION } from './apiKeyConstants';
+import { EtagHeaders, ExpectedVersionHeaders } from './apiSchemas';
 import { ErrorSchema } from './entitySchemas';
 
 // route() on `access: 'public'` contracts, so no session is needed. The
@@ -99,5 +100,38 @@ describe('route()', () => {
     route({ access: 'public', summary: 'extra', responses: { 200: Item } }, ({ reply }) =>
       // @ts-expect-error — an undeclared field must not compile
       reply(200, { id: 'a', n: 1, secret: 'x' }));
+  });
+});
+
+describe('conditional GET (If-None-Match declared)', () => {
+  const tagged = route({ access: 'public', summary: 'etag', headers: EtagHeaders, responses: { 200: Item } }, ({ reply }) =>
+    reply(200, { id: 'a', n: 1 }));
+  const text = rawRoute({
+    access: 'public',
+    summary: 'etag text',
+    headers: EtagHeaders,
+    responses: { 200: { contentType: 'text/plain', description: 't' } },
+  }, () => Promise.resolve(new Response('plain')));
+  const get = (handler: typeof tagged, headers: Record<string, string> = {}) =>
+    handler(new NextRequest('http://localhost/x', { headers }), { params: Promise.resolve({}) });
+
+  for (const [name, handler] of [['route()', tagged], ['rawRoute()', text]] as const) {
+    test(`${name}: 200 with ETag, then 304 for the same tag`, async () => {
+      const first = await get(handler);
+      const tag = first.headers.get('ETag') ?? '';
+      expect(first.status).toBe(200);
+      expect(tag.startsWith(`"v${API_VERSION}-`)).toBe(true);
+      const again = await get(handler, { 'if-none-match': tag });
+      expect(again.status).toBe(304);
+      expect(await again.text()).toBe('');
+      expect((await get(handler, { 'If-None-Match': '"v1-0000000000000000"' })).status).toBe(200);
+    });
+  }
+
+  test('negative control — without the declared header there is no ETag and no 304', async () => {
+    const plain = route({ access: 'public', summary: 'no etag', responses: { 200: Item } }, ({ reply }) => reply(200, { id: 'a', n: 1 }));
+    const res = await get(plain, { 'If-None-Match': '*' });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('ETag')).toBeNull();
   });
 });

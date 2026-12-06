@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { IF_NONE_MATCH } from './apiKeyConstants';
 import { SYNC_ENTITY } from './constants';
 import { TodoQuadrantInputSchema } from './quadrantAlias';
 import { NOTE_SEARCH_DEFAULT_LIMIT, NOTE_SEARCH_MAX_LIMIT } from './noteSearchConstants';
@@ -81,3 +82,8 @@ export const liveNoteScope = { trashed: false, id: (p: { id: string }) => p.id }
 
 // A single-range `Range` header — the streaming routes (attachment download, paperless files).
 export const RangeHeaders = z.object({ Range: z.string().optional().describe('Single byte range, e.g. "bytes=0-1023"') });
+
+// Conditional GET (lib/apiEtag.ts): declaring this header is what turns ETag/304 on.
+export const EtagHeaders = z.object({
+  [IF_NONE_MATCH]: z.string().optional().describe('ETag of the copy you already have; unchanged → 304 without body'),
+});

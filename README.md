@@ -278,7 +278,9 @@ spec instead of a hand-written list here.
 **`GET /api/help`** serves the same document as compact text — one line per operation plus its
 description, shared shapes once — at under half the size; it is what an API client should read
 first. It is rendered from the spec (`lib/openapiCompact.ts`), and `lib/openapiCompact.test.ts`
-fails when it drops an operation, parameter, status code or description.
+fails when it drops an operation, parameter, status code or description. Both descriptions send
+an `ETag` (API version plus a hash of the bytes sent); a request with that tag in `If-None-Match`
+gets `304 Not Modified` without a body.
 
 Cookie-only endpoints (the app itself; not reachable with an API key):
 

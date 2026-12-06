@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { RawContent, RouteContract } from './apiRoute';
+import { hasEtag, NOT_MODIFIED_DESCRIPTION } from './apiEtag';
 import { ErrorSchema } from './entitySchemas';
 
 // Turns one route() contract (lib/apiRoute.ts) into an OpenAPI 3.1 operation. Every
@@ -100,6 +101,6 @@ export function operationDoc(contract: RouteContract): JsonSchema {
     ...(params.length > 0 && { parameters: params }),
     ...(body !== undefined && { requestBody: body }),
     // Standard errors last: the scope 404 must not be replaced by a route's plain 404.
-    responses: { ...declared, ...standardErrors(contract) },
+    responses: { ...declared, ...(hasEtag(contract) && { 304: { description: NOT_MODIFIED_DESCRIPTION } }), ...standardErrors(contract) },
   };
 }

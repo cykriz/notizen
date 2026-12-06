@@ -1,7 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import type { z } from 'zod';
 import { getApiSession, getUserSession, type ApiSession } from './auth';
-import { AUTH_VIA } from './apiKeyConstants';
+import { AUTH_VIA, IF_NONE_MATCH } from './apiKeyConstants';
+import { hasEtag, withEtag } from './apiEtag';
 import { errorResponse, formatZodError } from './apiHelpers';
 import { scopeNoteSession, scopeTrashedNoteSession, type NoteSession } from './apiSession';
 
@@ -172,7 +173,8 @@ function attach<P>(
       ));
       const body = contract.body && parse(contract.body, await readOr(() => request.json(), 'Invalid JSON body'));
       const form = contract.form && parse(contract.form, Object.fromEntries(await readOr(() => request.formData(), 'Expected multipart/form-data') as FormData));
-      return await run({ request, session, params, query, headers, body, form } as never);
+      const response = await run({ request, session, params, query, headers, body, form } as never);
+      return hasEtag(contract) ? await withEtag(response, (headers as Record<string, string | undefined>)[IF_NONE_MATCH]) : response;
     } catch (err) {
       return err instanceof InvalidInput
         ? NextResponse.json({ error: err.message }, { status: 400 })
