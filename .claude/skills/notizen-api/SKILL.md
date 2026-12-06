@@ -19,7 +19,7 @@ api() { curl -sS -H "Authorization: Bearer $NOTIZEN_API_KEY" "$@"; }
 ## The API describes itself — read it first, every session
 
 ```bash
-api -w '\n%{http_code}\n' "$NOTIZEN_URL/api/openapi.json"
+api -w '\n%{http_code}\n' "$NOTIZEN_URL/api/help"
 ```
 
 The last line is the status code:
@@ -30,10 +30,13 @@ The last line is the status code:
 - `401` → the key is wrong; tell the user, do not retry.
 - Any other code but `200` → tell the user the code and stop.
 
-On `200` the body is an OpenAPI document and the **only** source for endpoints, parameters,
-bodies, status codes and API rules — including `info.description` (the active scope tag, written
-`<scope>` below, and what the key may and may not do) and every operation's `summary` and
-`description`. Follow them; this file deliberately names no endpoint.
+On `200` the body is the API's complete self-description as compact text and the **only**
+source for endpoints, parameters, bodies, status codes and API rules: the header (the active
+scope tag, written `<scope>` below, and what the key may and may not do), one line per operation
+(`METHOD path | summary | parameters | body fields | status codes`, `*` = required) followed by
+its description, and the shared shapes under "Schemas". Follow them; this file deliberately names
+no other endpoint. The same content as an OpenAPI document, plus validation details such as
+lengths and ranges, is `GET /api/openapi.json` — only needed when the text leaves something open.
 
 ## How the user wants it used
 
@@ -74,10 +77,10 @@ a note, not a Claude skill). "Führe Skill X aus …" (or "starte Skill X", "/X"
    the note's defaults.
 
 **Scope.** A 404 on a note means "not found or outside the scope": never work around it, and
-never tell the user such a note was deleted. If the spec says no scope is configured, tell the
+never tell the user such a note was deleted. If the description says no scope is configured, tell the
 user that `NOTIZEN_API_TAG_SCOPE` is missing on the server.
 
-**Paperless.** Documents (search, read, upload) go through the same API — the spec says how.
+**Paperless.** Documents (search, read, upload) go through the same API — the description says how.
 
 ## Always
 

@@ -275,6 +275,11 @@ spec at once (`lib/openapi.ts`). `lib/apiContract.test.ts` fails when a route la
 or the key's reach changes without the hand-written list in that test changing too. Read the
 spec instead of a hand-written list here.
 
+**`GET /api/help`** serves the same document as compact text — one line per operation plus its
+description, shared shapes once — at under half the size; it is what an API client should read
+first. It is rendered from the spec (`lib/openapiCompact.ts`), and `lib/openapiCompact.test.ts`
+fails when it drops an operation, parameter, status code or description.
+
 Cookie-only endpoints (the app itself; not reachable with an API key):
 
 ```

@@ -29,8 +29,8 @@ const SHARED_SCHEMAS: Record<string, z.ZodType> = {
   NoteSearchHit: NoteSearchHitSchema,
 };
 
-const SCHEMA_REF = '#/components/schemas/';
-const RESPONSE_REF = '#/components/responses/';
+export const SCHEMA_REF = '#/components/schemas/';
+export const RESPONSE_REF = '#/components/responses/';
 
 type Spec = Record<string, unknown> & { paths: Record<string, Record<string, JsonSchema>>; components?: JsonSchema };
 type Responses = Record<string, unknown>;

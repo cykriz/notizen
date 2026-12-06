@@ -66,6 +66,16 @@ test.describe('API key', () => {
     expect((await keyApi.post(`/api/trash/todo/${id}/restore`)).status()).toBe(200);
   });
 
+  test('the compact description is served as text with the active scope', async () => {
+    const res = await keyApi.get('/api/help');
+    expect(res.status()).toBe(200);
+    expect(res.headers()['content-type']).toContain('text/plain');
+    const text = await res.text();
+    expect(text).toContain(`Tag scope: "${TEST_API_SCOPE}"`);
+    expect(text).toContain('GET /api/notes/{id} | ');
+    expect((await anonApi.get('/api/help')).status()).toBe(401);
+  });
+
   test('excluded operations reject the key', async () => {
     expect((await keyApi.get('/api/user/settings')).status()).toBe(401);
     expect((await keyApi.delete('/api/trash/note')).status()).toBe(401);

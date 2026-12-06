@@ -42,7 +42,7 @@ function response(status: number, value: z.ZodType | RawContent): JsonSchema {
 
   return value.contentType === undefined
     ? { description: value.description }
-    : { description: value.description, content: { [value.contentType]: { schema: { type: 'string', format: 'binary' } } } };
+    : { description: value.description, content: { [value.contentType]: { schema: value.contentType.startsWith('text/') ? { type: 'string' } : { type: 'string', format: 'binary' } } } };
 }
 
 function requestBody(contract: RouteContract): JsonSchema | undefined {

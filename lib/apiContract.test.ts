@@ -31,6 +31,7 @@ const KEY_OPERATIONS = [
   'GET /api/trash',
   'POST /api/trash/{type}/{id}/restore',
   'GET /api/openapi.json',
+  'GET /api/help',
   'GET /api/paperless/documents',
   'POST /api/paperless/documents',
   'GET /api/paperless/documents/{id}',

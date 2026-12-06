@@ -19,6 +19,7 @@ app/api/trash/[type]/[id]/route.ts  → DELETE (purge one item)
 app/api/trash/[type]/[id]/restore/route.ts → POST
 app/api/user/settings/route.ts      → GET, PUT
 app/api/openapi.json/route.ts       → GET (OpenAPI 3.1 of the API-key surface; lib/openapi.ts)
+app/api/help/route.ts               → GET (the same document as compact text/plain — what a key client reads first; lib/openapiCompact.ts)
 app/api/paperless/documents/route.ts → GET (?query=|text=&page=&page_size=&tag= — paperless full-text `query` or substring `text` (exclusive; the sidebar uses `text`), slim page { count, next, results })
 app/api/paperless/documents/[id]/route.ts → GET (metadata + resolved names + OCR `content`)
 app/api/paperless/documents/[id]/[variant]/route.ts → GET (thumb | preview | download, ?original=true; streamed, Range passthrough)
@@ -40,7 +41,7 @@ A valid share token grants read access to the shared note AND every attachment o
 
 ## API contract (API key + OpenAPI)
 
-Every route method is declared through `route()` (`lib/apiRoute.ts`, `rawRoute()` for binary streams — it takes `params`, `query` and `headers`) — the single source of its contract. `access` is required: `'key'` (cookie **or** API key, via `getApiSession`), `'cookie'` (the app only, via `getUserSession`), `'public'` (health). The wrapper authenticates first, parses `params`, runs the note scope check (`scopedNote`), then parses `query`/`headers`/`body`/`form` (400), and checks every reply against `responses` — at compile time (`reply(status, body)` is typed by the declared map) and at run time (a valid reply goes out with its original body, unchanged; a mismatch answers 500 and logs). Thrown errors go through `errorResponse`. The contract hangs on the handler under a symbol; no extra exports.
+Every route method is declared through `route()` (`lib/apiRoute.ts`, `rawRoute()` for binary streams and generated `text/plain` views — it takes `params`, `query` and `headers`) — the single source of its contract. `access` is required: `'key'` (cookie **or** API key, via `getApiSession`), `'cookie'` (the app only, via `getUserSession`), `'public'` (health). The wrapper authenticates first, parses `params`, runs the note scope check (`scopedNote`), then parses `query`/`headers`/`body`/`form` (400), and checks every reply against `responses` — at compile time (`reply(status, body)` is typed by the declared map) and at run time (a valid reply goes out with its original body, unchanged; a mismatch answers 500 and logs). Thrown errors go through `errorResponse`. The contract hangs on the handler under a symbol; no extra exports.
 
 - `lib/apiRoute.ts` — `route`, `rawRoute` (responses as `RawContent`), `getContract`. Tests: `lib/apiRoute.test.ts` (runtime + `@ts-expect-error` compile controls)
 - `lib/apiManifest.ts` — `API_ROUTES`: path template → route module namespace, read lazily by the spec
@@ -51,11 +52,12 @@ Every route method is declared through `route()` (`lib/apiRoute.ts`, `rawRoute()
 - `lib/apiSession.ts` — `scopeNoteSession` / `scopeTrashedNoteSession`: the scope check `route()` runs for `scopedNote`, before the body is read and before `findConflict` (whose 409 carries the full note). Out of scope and not found are the same 404. Cookie sessions pass unchanged
 - `lib/openapi.ts` (+ `openapiHelpers.ts`) — builds the document from the manifest: operations with `access: 'key'`, parameters/bodies/responses from the contract schemas, plus the wrapper's standard 400/401 and the scope 404 (`scopedNote`); other 404s are declared in the route's `responses`; `info.description` names the active scope
 - `lib/openapiDedupe.ts` — `dedupe()` turns the inline document into the served one: subtrees deep-equal to a shared entity schema become `$ref`s to `components.schemas`, response objects used twice or more move to `components.responses` (`R<status>_<n>`); `resolve()` inverts it, and `openapiDedupe.test.ts` requires `resolve(served) == inline`
+- `lib/openapiCompact.ts` — `renderCompact()` renders the served document as text for `GET /api/help`: header (`info`), one line per operation (`METHOD path | summary | params | body fields | statuses`) plus its description, shared schemas once; `openapiCompact.test.ts` checks per operation block that every parameter, status code and description of the full spec is in it
 - `lib/noteSearch.ts` (+ `noteSearchConstants.ts`) — `searchNotes`, exact substring search with snippet, and `listNotesUnderTag`, the list mode without a query (newest first, snippet = body start); deliberately separate from the palette's fuzzy `rankByQuery`
 
 **Review rule — a diff touching the files above or `app/api/**` must keep the contract true:**
 - A route method not declared through `route()`/`rawRoute()`, or one that reads input (`request.json()`, search params, headers) around its contract instead of declaring it, is a finding — the spec cannot see it
-- `rawRoute` is only for binary responses; a JSON reply through it escapes validation
+- `rawRoute` is only for binary responses and generated `text/plain` views (`/api/help`); a JSON reply through it escapes validation
 - `summary`, `description`, `.describe()` texts and `info.description` must match the changed behaviour (fields, status codes, scope rules)
 - A changed workflow (conflict handling, scope, required fields) goes into the spec texts (`summary`/`description`/`.describe()`) and README › Authentication — never into the `notizen-api` skill, which names no endpoint and defers every API fact to the spec. A spec text the skill relies on is pinned in `SKILL_RELIES_ON` (`lib/apiContract.test.ts`); the skill itself changes only for the user's conventions
 - Severity: `.claude/review/checks.md` § "Severity Floors" (stale API docs for key operations)

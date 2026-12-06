@@ -1,4 +1,5 @@
 import * as health from '@/app/api/health/route';
+import * as help from '@/app/api/help/route';
 import * as notes from '@/app/api/notes/route';
 import * as note from '@/app/api/notes/[id]/route';
 import * as attachments from '@/app/api/notes/[id]/attachments/route';
@@ -23,6 +24,7 @@ import * as settings from '@/app/api/user/settings/route';
 // cycle openapi.json route → lib/openapi → this file → openapi.json route is harmless.
 export const API_ROUTES: Record<string, Record<string, unknown>> = {
   '/api/health': health,
+  '/api/help': help,
   '/api/notes': notes,
   '/api/notes/search': search,
   '/api/notes/{id}': note,

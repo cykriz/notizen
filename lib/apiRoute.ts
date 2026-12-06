@@ -94,7 +94,7 @@ export function route<A extends Access, R extends Responses, P extends Schema = 
   });
 }
 
-/** Escape hatch for a binary response: documented as RawContent, never validated. */
+/** Escape hatch for a binary response or a generated text/plain view: documented as RawContent, never validated. */
 export function rawRoute<A extends Access, P extends Schema = undefined, H extends Schema = undefined, Q extends Schema = undefined>(
   definition: Definition<A, P, Q, H, undefined, undefined, Record<number, RawContent>>,
   handler: (ctx: Context<A, P, Q, H, undefined, undefined>) => Promise<Response>,
