@@ -32,6 +32,7 @@ Global classes for consistent visuals. Extract a class into this file **only onc
 | `.sidebar-panel` | Desktop sidebar, mobile SheetContent | `border-0 gap-2` |
 | `.note-section-padding` | Note section elements | `px-4 py-2` |
 | `.note-outline-aside` | NoteEditor, SharedNoteView | `hidden md:flex flex-col shrink-0`, `width: clamp(14rem, 20vw, 22rem)` |
+| `.sidebar-label` | NotesSidebarFooter selection count, TagBreadcrumb current folder | `min-w-0 flex-1 truncate px-1` — non-clickable row text; **layout only**, text size and colour stay at the call site (this file is unlayered, so a size or colour baked in here could not be overridden) |
 | `.todo-description` | TodoDescriptionField (single consumer) | Scopes the embedded `MarkdownEditor` to the dialog: tighter `--md-editor-padding-*`, transparent preview and mobile toolbar so `bg-popover` shows through. Per the exception above: it overrides unlayered `[data-color-mode]` rules, which a layered utility cannot |
 | `.menu-row` | NoteActionsMenu, NoteFontSizeMenu, TagBreadcrumb path menu (`TagPathMenuRow`) | `w-full justify-start gap-2 font-normal h-11 md:h-9` — Button that reads as a menu entry; owns the finger-vs-mouse height so the menus cannot drift apart |
 

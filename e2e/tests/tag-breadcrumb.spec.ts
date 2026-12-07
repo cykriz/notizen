@@ -18,9 +18,8 @@ import { currentLabel } from './tagLocators';
 import { boxOf } from './geometry';
 
 // The leaf is the case this layout exists for: a two-word folder name that the old
-// two-segment row cut down to "mentale ge…". The ancestors are deliberately long —
-// with any of them still in the row, the leaf cannot survive intact, so the
-// "not ellipsized" assertion below is what proves the prefix really is gone.
+// two-segment row cut down to "mentale ge…". The ancestors are deliberately long; the
+// absent ancestor buttons are what prove the prefix moved into the menu.
 const DEEP_TAG = 'persönlich/gesundheit/lebensmittelunverträglichkeiten/mentale gesundheit';
 const LEAF_SEGMENT = 'mentale gesundheit';
 const ANCESTOR_SEGMENTS = ['persönlich', 'gesundheit', 'lebensmittelunverträglichkeiten'];
@@ -72,10 +71,17 @@ async function bounds(locator: Locator): Promise<{ left: number; right: number }
   return { left: box.x, right: box.x + box.width };
 }
 
-/** The breadcrumb label shows its folder in full: not ellipsized, and not painted over the
- *  delete button. Geometry and scrollWidth, since a text/visibility check passes either way. */
-async function expectLabelInFull(page: Page, label: Locator): Promise<void> {
-  expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+/** The breadcrumb label stays on one line, ellipsized if too long, and is not painted over the
+ *  delete button. Height against the computed line height, so a return to wrapping fails on
+ *  every OS whatever the font. (A Range's client rects can't count lines here: Chromium
+ *  reports the ellipsis as a rect of its own.) */
+async function expectLabelOnOneLine(page: Page, label: Locator): Promise<void> {
+  const { height, lineHeight, textOverflow } = await label.evaluate((el: HTMLElement) => {
+    const style = getComputedStyle(el);
+    return { height: el.clientHeight, lineHeight: parseFloat(style.lineHeight), textOverflow: style.textOverflow };
+  });
+  expect(height).toBeLessThan(2 * lineHeight);
+  expect(textOverflow).toBe('ellipsis');
 
   const deleteFolder = page.getByRole('button', { name: TAG_FOLDER_DELETE_LABEL, exact: true });
   await expect(deleteFolder).toBeInViewport();
@@ -102,10 +108,10 @@ test.describe('Tag breadcrumb', () => {
 
   // Regression: the row used to show the last two segments and let flexbox split the
   // shortfall between them, so on a deep path BOTH were ellipsized — the current
-  // folder included. Geometry and scrollWidth are the assertions: a text/visibility
-  // check passes even while the label is cut off or painted over the delete button.
-  // The label wraps rather than having to fit one line — see the next test.
-  test('a deeply nested path shows its current folder in full', async ({ page }) => {
+  // folder included. The absent ancestor buttons prove the prefix moved into the menu;
+  // whether the leaf then fits uncut depends on the system font, so only the one-line
+  // layout is asserted.
+  test('a deeply nested path collapses its prefix into the menu', async ({ page }) => {
     await createNoteWithTag(page, 'Tiefe Notiz', 'Inhalt.', DEEP_TAG);
 
     // The sidebar follows the note into its folder once the note gains its first tag.
@@ -117,22 +123,22 @@ test.describe('Tag breadcrumb', () => {
       await expect(page.getByRole('button', { name: segment, exact: true })).toHaveCount(0);
     }
 
-    // The point of the whole change: the label is not ellipsized.
-    await expectLabelInFull(page, label);
+    await expectLabelOnOneLine(page, label);
   });
 
-  // "mentale gesundheit" fits on one line with macOS's system font and missed by 8px on
-  // Linux's, so the test above caught a lost wrap only on CI. One word wider than the
-  // sidebar in any font fails everywhere unless the label wraps (and breaks inside words).
-  // Depth 2, so both chevrons and the delete button share the row — its narrowest form.
-  test('a folder name wider than the sidebar wraps instead of being cut off', async ({ page }) => {
+  // One word wider than the sidebar in any font, so the label is really cut on every OS and
+  // the one-line check cannot pass vacuously. The full path stays in the title, which
+  // currentLabel matches exactly. Depth 2, so both chevrons and the delete button share the
+  // row — its narrowest form.
+  test('a folder name wider than the sidebar is truncated to one line', async ({ page }) => {
     const longLeaf = 'x'.repeat(60);
     const path = `persönlich/${longLeaf}`;
     await createNoteWithTag(page, 'Lange Notiz', 'Inhalt.', path);
 
     const label = currentLabel(page, path);
     await expect(label).toHaveText(longLeaf, { timeout: 15_000 });
-    await expectLabelInFull(page, label);
+    expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+    await expectLabelOnOneLine(page, label);
   });
 
   // Regression: the navigation box was a flex column capped at half the app height, and the
@@ -161,7 +167,7 @@ test.describe('Tag breadcrumb', () => {
     // 1px of tolerance for subpixel layout rounding.
     expect(labelBox.y + labelBox.height).toBeLessThanOrEqual(rowBox.y + rowBox.height + 1);
     expect(await row.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
-    await expectLabelInFull(page, label);
+    await expectLabelOnOneLine(page, label);
   });
 
   test('the path menu jumps straight to any ancestor', async ({ page }) => {
@@ -312,12 +318,8 @@ test.describe('Tag breadcrumb', () => {
       await expect(currentLabel(page, DEEP_TAG)).toBeVisible();
 
       // The phone text size is larger (text-base) and the row holds both chevrons, so the
-      // leaf must still fit in full and stay clear of the delete button here too.
-      const label = currentLabel(page, DEEP_TAG);
-      expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-      const deleteFolder = page.getByRole('button', { name: TAG_FOLDER_DELETE_LABEL, exact: true });
-      const [labelBox, deleteBox] = await Promise.all([bounds(label), bounds(deleteFolder)]);
-      expect(labelBox.right).toBeLessThanOrEqual(deleteBox.left + 1);
+      // leaf must stay on one line and clear of the delete button here too.
+      await expectLabelOnOneLine(page, currentLabel(page, DEEP_TAG));
 
       // Each icon-xs button widens its hit area (::after) by 9px per side below md. The two
       // chevrons sit close, so their hit areas must not overlap, or a tap on the edge of one
