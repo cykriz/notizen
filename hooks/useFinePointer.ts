@@ -9,6 +9,7 @@ export function useFinePointer() {
       setFinePointer(mql.matches);
     };
     mql.addEventListener('change', onChange);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the pointer media query after mount; SSR has none
     setFinePointer(mql.matches);
     return () => {
       mql.removeEventListener('change', onChange);
