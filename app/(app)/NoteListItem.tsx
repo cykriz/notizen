@@ -9,6 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { SidebarMenuItem, SidebarMenuButton, SidebarMenuBadge } from '@/components/ui/sidebar';
 import { useData } from './dataContext';
 import { DeleteNoteDialog } from './DeleteNoteDialog';
+import { SIDEBAR_ROW_ACTION, SIDEBAR_ROW_ICON } from './sidebarIconStyles';
 import { LinkLoadingReporter } from './LinkLoadingReporter';
 import { NOTE_DRAG_MIME, NOTE_IDS_DRAG_MIME } from '@/lib/constants';
 import type { NoteSelection } from './useNoteSelection';
@@ -103,7 +104,7 @@ export const NoteListItem = memo(function NoteListItem({
       <SidebarMenuButton
         asChild
         isActive={isActive}
-        className={cn('h-auto py-2 pr-18 md:pr-2', { 'pl-9': selectionMode })}
+        className={cn('h-auto py-2 pr-30 lg:pr-2', { 'pl-9': selectionMode })}
       >
         <Link
           href={`/notes/${note.id}`}
@@ -121,8 +122,8 @@ export const NoteListItem = memo(function NoteListItem({
       </SidebarMenuButton>
 
       {note.attachmentCount > 0 && (
-        <SidebarMenuBadge className="hidden md:flex md:group-hover/menu-item:hidden">
-          <Paperclip className="h-3 w-3" />
+        <SidebarMenuBadge className={cn('hidden lg:flex lg:group-hover/menu-item:hidden', SIDEBAR_ROW_ICON)}>
+          <Paperclip />
           {note.attachmentCount}
         </SidebarMenuBadge>
       )}
@@ -130,14 +131,14 @@ export const NoteListItem = memo(function NoteListItem({
       {!selectionMode && (
         <div
           className={cn(
-            'absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5',
-            'md:opacity-0 md:group-hover/menu-item:opacity-100 md:group-focus-within/menu-item:opacity-100',
+            'absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1',
+            'lg:opacity-0 lg:group-hover/menu-item:opacity-100 lg:group-focus-within/menu-item:opacity-100',
             'transition-opacity',
           )}
         >
           {note.attachmentCount > 0 && (
-            <span className="md:hidden flex items-center gap-0.5 text-xs text-sidebar-foreground/60 mr-0.5">
-              <Paperclip className="h-3 w-3" />
+            <span className={cn('lg:hidden flex items-center gap-0.5 text-xs text-sidebar-foreground/60 mr-0.5', SIDEBAR_ROW_ICON)}>
+              <Paperclip />
               {note.attachmentCount}
             </span>
           )}
@@ -147,7 +148,7 @@ export const NoteListItem = memo(function NoteListItem({
             onClick={handleTogglePin}
             disabled={pinning}
             aria-label={note.pinned ? 'Notiz lösen' : 'Notiz anheften'}
-            className={cn('h-5 w-5 [&>svg]:size-3', { 'bg-accent': note.pinned })}
+            className={cn(SIDEBAR_ROW_ACTION, { 'bg-accent': note.pinned })}
           >
             {pinning ? <Loader2 className="animate-spin" /> : <Pin />}
           </Button>
@@ -158,7 +159,7 @@ export const NoteListItem = memo(function NoteListItem({
                 variant="ghost"
                 size="icon-xs"
                 aria-label="Notiz löschen"
-                className="h-5 w-5 [&>svg]:size-3"
+                className={SIDEBAR_ROW_ACTION}
                 onClick={() => {
                   setDeleteOpen(true);
                 }}
@@ -168,7 +169,7 @@ export const NoteListItem = memo(function NoteListItem({
               <DeleteNoteDialog noteId={note.id} noteTitle={note.title} open={deleteOpen} onOpenChange={setDeleteOpen} />
             </>
           ) : (
-            <Button variant="ghost" size="icon-xs" disabled aria-label="Notiz löschen" className="h-5 w-5 [&>svg]:size-3">
+            <Button variant="ghost" size="icon-xs" disabled aria-label="Notiz löschen" className={SIDEBAR_ROW_ACTION}>
               <Trash2 />
             </Button>
           )}

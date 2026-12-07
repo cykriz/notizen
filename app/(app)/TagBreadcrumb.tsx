@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { ChevronLeft, ChevronsLeft, CloudAlert, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { DeleteTagFolderDialog } from './DeleteTagFolderDialog';
-import { SIDEBAR_BREADCRUMB_ICON } from './sidebarIconStyles';
+import { SIDEBAR_BREADCRUMB_BUTTON } from './sidebarIconStyles';
 import { TagPathMenuRow } from './TagPathMenuRow';
 
 interface TagBreadcrumbProps {
@@ -63,14 +63,10 @@ export function TagBreadcrumb({
     setOpenFor('');
   };
 
-  // Icons at the size of the folder rows below, so the header reads as part of the list.
-  const iconButtonClass = cn('shrink-0', SIDEBAR_BREADCRUMB_ICON);
+  const iconButtonClass = cn('shrink-0', SIDEBAR_BREADCRUMB_BUTTON);
 
   return (
     <div className="flex min-w-0 items-center gap-1 overflow-hidden text-sidebar-foreground/70">
-      {/* Below md, icon-xs widens each hit area by 9px per side (button.tsx). Between the two
-          chevrons those would overlap, so their facing sides stay flush (after:right-0 /
-          after:left-0) and the arrows can sit close; the outer sides keep the enlargement. */}
       <div className="flex shrink-0 items-center gap-1">
         {hasMenu && (
           <Popover
@@ -83,7 +79,7 @@ export function TagBreadcrumb({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                className={cn(iconButtonClass, 'data-[state=open]:bg-accent max-md:after:right-0')}
+                className={cn(iconButtonClass, 'data-[state=open]:bg-accent')}
                 aria-label={TAG_BREADCRUMB_UP_LABEL}
                 title={TAG_BREADCRUMB_UP_LABEL}
               >
@@ -123,7 +119,7 @@ export function TagBreadcrumb({
         <Button
           variant="ghost"
           size="icon-xs"
-          className={cn(iconButtonClass, { 'max-md:after:left-0': hasMenu })}
+          className={iconButtonClass}
           aria-label={parentLabel}
           title={parentLabel}
           onClick={() => {

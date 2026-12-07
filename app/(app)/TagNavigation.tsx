@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { FailedSyncDialog } from './FailedSyncDialog';
 import { TagBreadcrumb } from './TagBreadcrumb';
 import { TagFolderIcon } from './TagFolderIcon';
+import { SIDEBAR_LIST_ICON } from './sidebarIconStyles';
 import { useBatchTags } from './useBatchTags';
 
 interface TagNavigationProps {
@@ -153,7 +154,7 @@ export function TagNavigation({ notes, childNodes, apiTagScope, currentPath, set
                   onDrop={(e) => {
                     handleDropOnFolder(e, node.fullPath);
                   }}
-                  className={cn('h-auto', {
+                  className={cn('h-auto', SIDEBAR_LIST_ICON, {
                     // Scope color on label and TagFolderIcon (its own text-primary loses to the
                     // descendant selector), and kept on hover.
                     'font-medium text-scope-tag hover:text-scope-tag [&_svg]:text-scope-tag': isScope,
