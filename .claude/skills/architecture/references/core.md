@@ -85,8 +85,9 @@ those are in `references/ui.md`.
   **One exception:** `NOTE_FONT_SIZE_INIT_SCRIPT` (`lib/noteFontConstants.ts`) reads `localStorage`
   directly — it is an inline `<head>` string that cannot import this module, so it carries its own try
 - `lib/storedChoiceStore.ts` — `createStoredChoiceStore(key, values, fallback)`: a
-  `useSyncExternalStore` store for one persisted choice (`viewStore`, `todosViewStore`, `noteFontStore`)
+  `useSyncExternalStore` store for one persisted choice (`viewStore`, `todosViewStore`, `noteFontStore`, `noteSortFieldStore`, `noteSortDirStore`)
 - `lib/noteFontStore.ts` — the note font-size store (`useNoteFontSize`); one device choice for the note page and the public share view, so it lives outside `app/(app)/`. Its `set` swaps the step class on `<html>`
+- `lib/noteSort.ts` — sort of the tag-folder note list: field object (label + ascending comparator + `shownDate`, the date the rows display; title via a German numeric `Intl.Collator`) and direction (`asc`/`desc`) as two separate choices; defaults reproduce the server's `byUpdatedAtDesc`. Their id types and allowlists feed `noteSortFieldStore` / `noteSortDirStore` (`app/(app)/noteSortStore.ts`)
 - `lib/noteHeaderConstants.ts` — `PREVIEW_LABEL` of the note header's preview button, shared with its e2e spec
 - `lib/noteFontConstants.ts` — note font-size steps, one object with label + Tailwind class setting
   `--note-font-size` (fed into `--md-editor-font-size` in `app/custom-components.css`), plus

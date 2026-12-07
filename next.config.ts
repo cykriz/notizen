@@ -11,10 +11,16 @@ process.env.SW_BUILD_ID = buildId;
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // No Next-managed AGENTS.md: `next dev` would write one on every start, and CLAUDE.md is this
+  // repo's only agent instruction file (the generated one also prescribes npx and experimental
+  // flags). Two switches, one per block it writes — see `agentUpgrade` below for the other.
+  agentRules: false,
   experimental: {
     // Proxy buffers request bodies before forwarding; default cap is 10 MB.
     // Raise this so large file uploads (audio/video attachments) pass through intact.
     proxyClientMaxBodySize: 500 * 1024 * 1024, // 500 MB
+    // Opt-out, not a feature: on by default ('security'), it writes AGENTS.md's upgrade block.
+    agentUpgrade: false,
   },
   turbopack: {
     // The neural TTS engine (@diffusionstudio/vits-web) ships emscripten glue

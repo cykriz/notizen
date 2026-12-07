@@ -67,7 +67,9 @@ without trace.
 - Max 200 lines per file — split if exceeded (excludes test code: `*.spec.ts`, `*.test.ts` and everything under `e2e/`)
 - `NOTES_ROOT` env var points to data directory
 - `revalidatePath()` after mutations (skip on `dynamic = 'force-dynamic'` pages — they rebuild every request)
+- **Next.js docs from the installed version:** this Next.js release may differ from your training data — before writing Next.js code, read the relevant guide in `node_modules/next/dist/docs/` (shipped with the installed `next`) and heed its deprecation notices. Commands and experimental flags in those docs still yield to the rules here (Always Bun, no experimental features).
 - No database, no experimental Next.js features, no new packages without updating this file
+  - Opt-out, not a feature: `experimental.agentUpgrade: false` (with `agentRules: false`) stops `next dev` from writing a Next-managed `AGENTS.md`; CLAUDE.md stays the only agent instruction file.
   - Exception: `experimental.proxyClientMaxBodySize` in `next.config.ts` is required to raise Next.js's default 10 MB proxy body buffer so large audio/video attachments (>10 MB) pass through intact.
 - When a missing type definition or API is needed, propose installing a proper package — never write manual shims or workarounds when a package exists. Update this file when adding a package.
 - Every imported package must be a **direct dependency** in `package.json` — never rely on transitive deps (they break in clean Docker installs)
