@@ -135,11 +135,10 @@ export function TagBreadcrumb({
       </div>
 
       {/* The full path is the tooltip, since the row itself no longer shows it. Text size
-          of the folder rows below (SidebarMenuButton's default size). Wraps rather than
-          truncates: a one-line fit depends on the system font, and the
-          current folder must always read in full — wrap-anywhere breaks a single long word too. */}
+          of the folder rows below (SidebarMenuButton's default size). One line, ellipsized:
+          a wrapped long name made the row tall and ragged. */}
       <span
-        className="min-w-0 flex-1 px-1 text-base font-medium wrap-anywhere text-sidebar-foreground md:text-sm"
+        className="sidebar-label text-base font-medium text-sidebar-foreground md:text-sm"
         title={currentPath}
       >
         {leafTagSegment(currentPath)}
