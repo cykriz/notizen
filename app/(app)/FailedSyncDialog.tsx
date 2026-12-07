@@ -136,6 +136,7 @@ export function FailedSyncDialog({ open, onOpenChange, onEmptied }: FailedSyncDi
       // The dialog closes with the page — an acceptable price for the guarantee
       // that discarded text cannot reach the server.
       if (detail.entityType === SYNC_ENTITY.NOTE && pathname === `/notes/${detail.entityId}`) {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- hard navigation is the point, see above
         window.location.assign('/notes');
       }
     },

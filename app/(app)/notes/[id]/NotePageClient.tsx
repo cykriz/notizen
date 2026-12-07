@@ -50,6 +50,7 @@ export function NotePageClient({
   // the URL id differs from the reserved prop and becomes the effective id.
   const [resolvedId, setResolvedId] = useState(noteId);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- post-hydration reconcile, see above
     setResolvedId(readUrlNoteId(noteId));
   }, [noteId]);
 

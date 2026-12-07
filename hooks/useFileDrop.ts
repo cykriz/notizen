@@ -39,6 +39,8 @@ export function useFileDrop({ noteId, viewRef, onFileUploaded, wrapperRef, value
   // CM6 extension that intercepts image paste events before the editor processes them
   const fileDropExtension = useMemo(
     () =>
+      // The handlers read the refs at paste/drop time, never during render.
+      // eslint-disable-next-line react-hooks/refs -- false positive, see above
       EditorView.domEventHandlers({
         paste(event, view) {
           const imageFiles = Array.from(event.clipboardData?.items ?? [])

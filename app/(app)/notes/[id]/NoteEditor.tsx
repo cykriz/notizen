@@ -38,6 +38,7 @@ export function NoteEditor({ note, allTags, notes }: NoteEditorProps) {
   // server HTML (see hooks/useClientMounted.ts); initial.content is the draft-aware
   // value, applicable from here on. Mount only — later it would fight the user's toggle.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- post-hydration swap, see above
     setPreview(previewModeFor(initial.content));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only
   }, []);

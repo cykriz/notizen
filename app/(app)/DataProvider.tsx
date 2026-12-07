@@ -46,9 +46,11 @@ export function DataProvider({ initialNotes, initialTodos, children }: DataProvi
   const notesRef = useRef(notes);
   const todosRef = useRef(todos);
   const isOnlineRef = useRef(isOnline);
+  /* eslint-disable react-hooks/refs -- latest-value refs for async sync callbacks; never read during render */
   notesRef.current = notes;
   todosRef.current = todos;
   isOnlineRef.current = isOnline;
+  /* eslint-enable react-hooks/refs */
 
   const { hasPendingSync, failedSyncCount, failedSyncVersion, pulledNoteIds, pushFailedSync, discardFailedSync, discardAllFailedSync, refreshFromServer, syncPending, syncNow, reseedFromQueues } = useDataSync({
     isOnline,
@@ -77,13 +79,12 @@ export function DataProvider({ initialNotes, initialTodos, children }: DataProvi
     const cachedNotes = getCachedNotesList();
     const cachedTodos = getCachedTodos();
     const mergedNotes = mergeById(initialNotes, cachedNotes);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- seeds from localStorage after mount, so the first render matches the server HTML
     setNotes(mergedNotes);
     setCachedNotesList(mergedNotes);
-
     const mergedTodos = mergeById(initialTodos, cachedTodos);
     setTodos(mergedTodos);
     setCachedTodos(mergedTodos);
-
     cleanExpiredEntries();
 
     const ttlTimer = setTimeout(() => {
