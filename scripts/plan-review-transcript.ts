@@ -18,13 +18,12 @@ const contentPartSchema = z.object({
   name: z.string().optional().catch(undefined),
   id: z.string().optional().catch(undefined),
   tool_use_id: z.string().optional().catch(undefined),
+  // A `tool_result`'s payload — the reviewer's verdict lives here (`plan-review-cap.ts`).
+  content: z.unknown().optional(),
   input: z
     .object({
       subagent_type: z.string().optional().catch(undefined),
       prompt: z.string().optional().catch(undefined),
-      // `ExitPlanMode` as logged: the harness fills in the plan text and path, not the model.
-      plan: z.string().optional().catch(undefined),
-      planFilePath: z.string().optional().catch(undefined),
     })
     .optional()
     .catch(undefined),
@@ -46,7 +45,8 @@ const transcriptLineSchema = z.object({
     .optional()
     .catch(undefined),
   message: z
-    .object({ content: z.array(z.unknown()).optional().catch(undefined) })
+    // A string for a `<task-notification>`, which carries a background run's result.
+    .object({ content: z.union([z.array(z.unknown()), z.string()]).optional().catch(undefined) })
     .optional()
     .catch(undefined),
 });
@@ -94,7 +94,7 @@ export function contentParts(line: TranscriptLine): ContentPart[] {
 
   const content = line.message?.content;
 
-  if (content === undefined) {
+  if (!Array.isArray(content)) {
     return [];
   }
 

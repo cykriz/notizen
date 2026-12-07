@@ -44,7 +44,12 @@ Measurements and explanations go into `## Context` (criteria file § "Context").
    always verify `guess` yourself. Whatever does not hold gets dropped — with a reason.
 
 6. **Fold the justified findings straight into the plan file.** You may edit the plan file in plan mode.
-   Leave out cosmetics; only what genuinely makes the plan better or more correct.
+   Leave out cosmetics; only what genuinely makes the plan better or more correct. Review again **only**
+   when the gate says `plan-review-round-2` (the first run had a `high`): same prompt plus a last line
+   `Round: 2`. Never a third run — the gate shows the second run's open `high` findings to the user itself.
+   `plan-review-pending`: a background reviewer has not reported yet — wait for it. `plan-review-blocked`:
+   put the blocking point to the user with `AskUserQuestion` (step 7). `runtime-cost`: add `## Runtime
+   cost` (criteria file § "Runtime cost").
 
 7. **Decisions that belong to the user:** on `VERDICT: blocked`, on `Verdict: user`, or for `Q` questions
    that cannot be answered from the plan and the code, use `AskUserQuestion` — **before** `ExitPlanMode`.

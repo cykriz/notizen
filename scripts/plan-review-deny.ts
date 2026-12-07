@@ -19,7 +19,10 @@ export interface DenyDecision {
   altPrompt: string | null;
 }
 
-/** Never `allow` — the "all good" path is no output at all, so the user's approval dialog stays. */
+/**
+ * Never `allow` — the "all good" path is no output (or a bare `systemMessage`, see `plan-review-gate.ts`),
+ * so the user's approval dialog stays.
+ */
 export function denyPayload(protocol: string, decision: DenyDecision): string {
   const reason = protocol
     .replaceAll(PLAN_PATH_PLACEHOLDER, decision.planFilePath)

@@ -28,11 +28,34 @@ describe.skipIf(toplevel === null)('git hooks', () => {
     expect(git('config', '--get', 'core.hooksPath'), FIX).toBe(expected ?? '');
   });
 
-  // commit-msg needs no such check: the test below executes it, which fails just as loudly.
+  // commit-msg and pre-push need no such check: the tests below execute them, which fails just as loudly.
   test('pre-commit exists and is executable', () => {
     expect(() => {
       accessSync(path.join(hooksDir, 'pre-commit'), constants.X_OK);
     }).not.toThrow();
+  });
+
+  test('pre-push rejects a pushed commit carrying personal data, and skips a branch deletion', () => {
+    // Wiring only (stdin ref lines → hook → --range); detection itself lives in privacyRules.test.ts.
+    const dir = mkdtempSync(path.join(tmpdir(), 'pre-push-'));
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't',
+      GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't' };
+    const run = (cmd: string[], stdin?: string) =>
+      Bun.spawnSync(cmd, { cwd: dir, env, stdin: stdin === undefined ? 'ignore' : Buffer.from(stdin), stderr: 'pipe' });
+    try {
+      run(['git', 'init', '-q']);
+      writeFileSync(path.join(dir, 'a.md'), `${['', 'Users', 'janeroe', 'x'].join('/')  }\n`);
+      run(['git', 'add', '.']);
+      run(['git', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'probe']);
+      const sha = run(['git', 'rev-parse', 'HEAD']).stdout.toString().trim();
+      const zero = '0'.repeat(40);
+      const hook = path.join(hooksDir, 'pre-push');
+
+      expect(run([hook], `refs/heads/main ${sha} refs/heads/main ${zero}\n`).exitCode).not.toBe(0);
+      expect(run([hook], `(delete) ${zero} refs/heads/old ${sha}\n`).exitCode).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 
   test('commit-msg rejects a German message', () => {

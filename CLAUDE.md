@@ -4,7 +4,8 @@ Next.js 16 + React 19 + Bun + TypeScript (strict) + Tailwind v4 + shadcn/ui. Fil
 
 ## Commands
 
-- `bun install` (not npm), `bun run lint`, `bun run typecheck`, `bun run lint:lang`
+- `bun install` (not npm), `bun run lint`, `bun run typecheck`, `bun run lint:lang`, `bun run lint:privacy`
+- Personal-data gate: `scripts/check-privacy.ts` (all tracked files; `--range A..B` = added lines + messages, run by `pre-push` and CI). Your own identifiers: `.privacy-denylist` in the repo root (copy `.privacy-denylist.example`, one per line; gitignored, and a tracked copy fails the check). Missing → generic patterns only, with a warning; CI never has it and runs the generic patterns. Exceptions: `scripts/privacyAllowlist.ts`, each with a reason; `identifier` entries only with value glob `*` (typed)
 - Run lint + typecheck after every code change. Fix all errors before moving on.
 - `bun run typecheck` checks **all three** TS projects — app, `worker/`, `e2e/`. Never use bare `bunx tsc --noEmit`: the root tsconfig excludes `worker` and `e2e`, so it silently covers only the app.
 - Dev server: `bun --bun next dev`
@@ -16,13 +17,15 @@ Next.js 16 + React 19 + Bun + TypeScript (strict) + Tailwind v4 + shadcn/ui. Fil
 
 ## Plan Review (automatic)
 
-In plan mode, `ExitPlanMode` is gated by `scripts/plan-review-gate.ts` (registered in `.claude/settings.json`). It denies the call until this round has (1) run the blind `plan-alternatives` search with the prompt the gate rendered from the plan's `## Problem` section (a search from an earlier round still counts while that section is unchanged — the search sees nothing else), (2) recorded a `Verdict:` in `## Alternatives`, and (3) run `plan-reviewer` after the search (a review from an earlier round still counts while the plan outside `## Context` is unchanged) — and returns `scripts/plan-review-protocol.md` with the missing steps as the reason. A deny here is expected behaviour, not a bug — follow the protocol, then call `ExitPlanMode` again. The gate never returns `allow`, so the user's approval dialog always happens.
+In plan mode, `ExitPlanMode` is gated by `scripts/plan-review-gate.ts` (registered in `.claude/settings.json`). It denies the call until this round has (1) run the blind `plan-alternatives` search with the prompt the gate rendered from the plan's `## Problem` section (a search from an earlier round still counts while that section is unchanged — the search sees nothing else), (2) recorded a `Verdict:` in `## Alternatives`, (3) run `plan-reviewer` after the search — at most twice per search, the second run only after a `high` in the first (`scripts/plan-review-cap.ts`; open `high`s of a capped run reach the user as the gate's `systemMessage`), and (4) added `## Runtime cost` when `## Files` touches a runtime path (`scripts/plan-review-runtime.ts`) — and returns `scripts/plan-review-protocol.md` with the missing steps as the reason. A deny here is expected behaviour, not a bug — follow the protocol, then call `ExitPlanMode` again. The gate never returns `allow`, so the user's approval dialog always happens.
 
 The search never sees the plan's solution: a reviewer that does only polishes it. Its effort tier (`short`/`full`) is derived mechanically from the plan's `## Files` section by `planTier` in `scripts/plan-review-plan.ts`, the only statement of that rule; skipping is never possible, only the short run for trivial plans.
 
 Criteria live in two files, each the only source for its part: `.claude/plan-alternatives-criteria.md` (problem statement, what counts as better, search procedure, comparison & verdict) and `.claude/plan-review-criteria.md` (everything else; it applies `.claude/review/checks.md` + `duplication-probes.md` to plans by reference rather than copying them). Agents, `/plan-review` and the protocol point at them.
 
 Debug: `PLAN_REVIEW_GATE_DEBUG=/path/dump.jsonl` logs each hook payload plus the decision — a gate that silently passes looks exactly like a broken one.
+
+Agent limits: `review-changes` (read-only Bash) and `plan-alternatives` (no reads outside repo + scratchpad, writes only to the scratchpad) run under a `PreToolUse` guard in their frontmatter, `scripts/agent-guard.ts`, which fails closed. Frontmatter hooks need the workspace trust dialog accepted, and the `general-purpose` fallback runs without them.
 
 ## Code Review (automatic)
 

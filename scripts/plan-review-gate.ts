@@ -4,7 +4,7 @@
  *
  * Blocks `ExitPlanMode` until a blind alternatives search ran on the current `## Problem` (this round,
  * or an earlier one with the same text), the plan records its verdict, and `plan-reviewer` ran after it
- * (this round, or for an earlier call with the same plan outside `## Context`) — handing the agent the
+ * (any round; at most twice per search — `plan-review-cap.ts`) — handing the agent the
  * procedure from `plan-review-protocol.md` as the deny reason. Reading the transcript lives in
  * `plan-review-transcript.ts`, reading the plan in `plan-review-plan.ts`, the file in `plan-review-file.ts`.
  *
@@ -12,7 +12,8 @@
  *
  * 1. **Never `permissionDecision: "allow"`.** That would skip the user's approval dialog and start
  *    the implementation without consent. The "all good" path is exit 0 with no stdout — the normal
- *    permission flow then takes over.
+ *    permission flow then takes over — or, when the review cap held back findings, a bare `systemMessage`
+ *    that shows them to the user without deciding anything (`plan-review-cap.ts`).
  * 2. **Fail open.** Any error (broken stdin, unreadable transcript) ends in exit 0 with no stdout and
  *    diagnostics on stderr. A non-zero exit would block `ExitPlanMode` permanently — exactly the
  *    deadlock this gate must avoid.
@@ -24,10 +25,11 @@ import { appendFileSync } from 'node:fs';
 
 import { z } from 'zod';
 
+import { reviewNotice } from './plan-review-cap';
 import { type DenyDecision, denyPayload } from './plan-review-deny';
 import { planNeedsReview, readPlanText } from './plan-review-file';
 import { planTier, problemSection, renderAltPrompt } from './plan-review-plan';
-import { missingFor, reviewedBefore, roundReviewState } from './plan-review-round';
+import { carryOverSearch, missingFor, roundReviewState } from './plan-review-round';
 import { type TranscriptLine, findPlanFilePath, parseTranscript } from './plan-review-transcript';
 
 const PROTOCOL_FILE = 'plan-review-protocol.md';
@@ -39,7 +41,7 @@ const hookInputSchema = z.object({
 
 export type HookInput = z.infer<typeof hookInputSchema>;
 
-export type Decision = { kind: 'skip' } | DenyDecision;
+export type Decision = { kind: 'skip' } | { kind: 'notice'; message: string } | DenyDecision;
 
 /** Reads the plan text; `null` when it cannot be read. Injected so `decide` stays pure. */
 export type PlanReader = (planFilePath: string) => string | null;
@@ -52,19 +54,15 @@ export type PlanFileCheck = (
 ) => boolean;
 
 /**
- * The gate only fires when **all three** proofs are missing — any one on its own lets the call through:
+ * The gate only fires when **both** proofs are missing — either one on its own lets the call through:
  *
- * - every protocol step **since the anchor** (start of the round): search (or `carryOverSearch`),
- *   reviewer after it, verdict in the plan (`missingFor`). This guarantees termination: patches after the review leave the runs
- *   untouched; only a patch that raises the required tier costs one more deny, search and review.
+ * - every protocol step: search since the anchor (or `carryOverSearch`), reviewer after it under the
+ *   review cap, verdict in the plan (`missingFor`). This guarantees termination: the cap bounds the
+ *   reviewer runs per search; only a patch that raises the required tier costs one more search.
  * - the plan **was reviewed at some point and was not written during this round** — this guarantees
  *   correctness across rounds: when plan mode is re-entered, the previous round's plan file is still on
  *   disk, and reviewing that instead of the question actually being asked is worse than not reviewing.
  *   A plan that was never reviewed is always gated.
- * - an **earlier `ExitPlanMode`** carried this plan, reviewed, and only `## Context` changed since
- *   (`reviewedBefore`) — measurements and explanations added in a later round need no new review.
- *   Nothing checks that a `## Context` edit is only that: a change of course written there passes
- *   until the next review of the plan, which reads `## Context` too.
  *
  * Known gap: if the plan is written in one round, the user then *interrupts* with a new message, and
  * `ExitPlanMode` is called in the next round without touching the plan, that revision slips through as
@@ -103,14 +101,12 @@ export function decide(
     return { kind: 'skip' };
   }
 
-  if (reviewedBefore(lines, planFilePath, planText)) {
-    return { kind: 'skip' };
-  }
-
   const missing = missingFor(state, planText);
 
   if (missing.length === 0) {
-    return { kind: 'skip' };
+    const notice = reviewNotice(state.reviews, carryOverSearch(state, problemSection(planText)).lastSearchIndex);
+
+    return notice === null ? { kind: 'skip' } : { kind: 'notice', message: notice };
   }
 
   const problem = problemSection(planText);
@@ -145,6 +141,12 @@ async function main(): Promise<void> {
   }
 
   if (decision.kind === 'skip') {
+    return;
+  }
+
+  if (decision.kind === 'notice') {
+    process.stdout.write(`${JSON.stringify({ systemMessage: decision.message })}\n`);
+
     return;
   }
 
