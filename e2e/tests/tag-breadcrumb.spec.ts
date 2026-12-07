@@ -207,12 +207,11 @@ test.describe('Tag breadcrumb', () => {
     await expect(menuRow(page, TAG_BREADCRUMB_UP_LABEL)).toHaveCount(0);
     await expect(icon(back, 'chevron-left')).toBeVisible();
 
-    // Alone in the row, the button keeps the full phone hit-area enlargement on both sides;
-    // only next to the menu trigger is its left side flush.
+    // On a phone the button is a finger-sized square of its own, like the footer icons.
     await page.setViewportSize(PHONE_VIEWPORT);
     await menuRow(page, 'Notizen').click();
-    const leftInset = await back.evaluate((el) => parseFloat(getComputedStyle(el, '::after').left));
-    expect(leftInset).toBeLessThan(0);
+    const backBox = await boxOf(back);
+    expect([backBox.width, backBox.height]).toEqual([40, 40]);
 
     await back.click();
 
