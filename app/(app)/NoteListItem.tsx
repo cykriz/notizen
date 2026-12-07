@@ -13,6 +13,7 @@ import { LinkLoadingReporter } from './LinkLoadingReporter';
 import { NOTE_DRAG_MIME, NOTE_IDS_DRAG_MIME } from '@/lib/constants';
 import type { NoteSelection } from './useNoteSelection';
 import type { NoteSummary } from '@/lib/types';
+import type { NoteDateKey } from '@/lib/noteSort';
 
 // eslint-disable-next-line @typescript-eslint/no-empty-function
 const noop = () => {};
@@ -23,6 +24,8 @@ interface NoteListItemProps {
   isActive: boolean;
   onNavigate: () => void;
   showDate?: boolean;
+  /** Which date the row shows; the tag-folder list follows its sort field. */
+  dateKey?: NoteDateKey;
   draggable?: boolean;
   selection?: NoteSelection;
 }
@@ -32,6 +35,7 @@ export const NoteListItem = memo(function NoteListItem({
   isActive,
   onNavigate,
   showDate = true,
+  dateKey = 'updatedAt',
   draggable = false,
   selection,
 }: NoteListItemProps) {
@@ -111,7 +115,7 @@ export const NoteListItem = memo(function NoteListItem({
           <LinkLoadingReporter />
           <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
             <span className="truncate font-medium">{note.title}</span>
-            {showDate && <span className="text-xs text-sidebar-foreground/60">{formatDate(note.updatedAt)}</span>}
+            {showDate && <span className="text-xs text-sidebar-foreground/60">{formatDate(note[dateKey])}</span>}
           </div>
         </Link>
       </SidebarMenuButton>
