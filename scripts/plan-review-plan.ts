@@ -4,6 +4,8 @@
  * protocol steps a round still misses. What the sections must contain lives in
  * `.claude/plan-alternatives-criteria.md`; this module only parses.
  */
+import { REVIEW_STEP, type ReviewRun, reviewSteps } from './plan-review-cap';
+import { hasRuntimeCost, isRuntimePath } from './plan-review-runtime';
 import { extractSection } from './plan-review-sections';
 
 const PROBLEM_HEADING = '## Problem';
@@ -16,8 +18,9 @@ export type SearchTier = (typeof SEARCH_TIER)[keyof typeof SEARCH_TIER];
 export const MISSING_STEP = {
   PROBLEM_SECTION: 'problem-section',
   ALTERNATIVES_SEARCH: 'alternatives-search',
-  PLAN_REVIEW: 'plan-review',
+  ...REVIEW_STEP,
   VERDICT: 'alternatives-verdict',
+  RUNTIME_COST: 'runtime-cost',
 } as const;
 export type MissingStep = (typeof MISSING_STEP)[keyof typeof MISSING_STEP];
 
@@ -74,7 +77,8 @@ function isDocPath(path: string): boolean {
  * The tier the plan demands — the single source of this rule; the criteria file and `CLAUDE.md` point
  * here. `short` needs a declared file list without new files, a plan within `SHORT_PLAN_MAX_LINES`, and
  * either docs only, renames only, or one file in a plan within `SINGLE_FILE_MAX_LINES`. Everything else is
- * `full`. Lines are counted without `## Alternatives`: writing the verdict must not raise the tier.
+ * `full`, and so is any plan touching a runtime path (`plan-review-runtime.ts`). Lines are counted without
+ * `## Alternatives`: writing the verdict must not raise the tier.
  */
 export function planTier(text: string): SearchTier {
   const section = extractSection(text, FILES_HEADING);
@@ -83,7 +87,11 @@ export function planTier(text: string): SearchTier {
   // The `+ 1` is the section's heading line.
   const lines = nonEmptyLines(text) - (alternatives === null ? 0 : nonEmptyLines(alternatives) + 1);
 
-  if (entries.length === 0 || entries.some((entry) => entry.isNew) || lines > SHORT_PLAN_MAX_LINES) {
+  if (entries.length === 0 || entries.some((entry) => entry.isNew || isRuntimePath(entry.path))) {
+    return SEARCH_TIER.FULL;
+  }
+
+  if (lines > SHORT_PLAN_MAX_LINES) {
     return SEARCH_TIER.FULL;
   }
 
@@ -92,6 +100,14 @@ export function planTier(text: string): SearchTier {
   const singleSmall = entries.length === 1 && lines <= SINGLE_FILE_MAX_LINES;
 
   return docsOnly || renamesOnly || singleSmall ? SEARCH_TIER.SHORT : SEARCH_TIER.FULL;
+}
+
+/** Whether the plan touches a runtime path and so owes a `## Runtime cost` section it lacks. */
+function lacksRuntimeCost(text: string): boolean {
+  const section = extractSection(text, FILES_HEADING);
+  const touches = section !== null && fileEntries(section).some((entry) => isRuntimePath(entry.path));
+
+  return touches && !hasRuntimeCost(text);
 }
 
 export function problemSection(text: string): string | null {
@@ -144,7 +160,10 @@ export function parseSearchPrompt(prompt: string | undefined): SearchFrame | nul
 export interface RoundRuns {
   lastSearchIndex: number;
   lastSearchTier: SearchTier | null;
-  lastReviewIndex: number;
+  /** Every `plan-reviewer` run in the session; `reviewSteps` counts those after the search. */
+  reviews: ReviewRun[];
+  /** The user's latest say: a typed turn or an answered `AskUserQuestion` — what clears `blocked`. */
+  lastDecisionIndex: number;
 }
 
 /** Every protocol step not done since the anchor (or carried over); empty = the gate lets it through. */
@@ -156,16 +175,19 @@ export function missingSteps(runs: RoundRuns, planText: string): MissingStep[] {
   const missing: MissingStep[] = [];
   const tierTooLow = runs.lastSearchTier === SEARCH_TIER.SHORT && planTier(planText) === SEARCH_TIER.FULL;
 
+  // A search still to come makes every review before it stale, so it always brings a review with it.
   if (runs.lastSearchIndex < 0 || tierTooLow) {
-    missing.push(MISSING_STEP.ALTERNATIVES_SEARCH);
-  }
-
-  if (runs.lastReviewIndex < 0 || runs.lastReviewIndex < runs.lastSearchIndex) {
-    missing.push(MISSING_STEP.PLAN_REVIEW);
+    missing.push(MISSING_STEP.ALTERNATIVES_SEARCH, MISSING_STEP.PLAN_REVIEW);
+  } else {
+    missing.push(...reviewSteps(runs.reviews, runs.lastSearchIndex, runs.lastDecisionIndex));
   }
 
   if (!hasVerdict(planText)) {
     missing.push(MISSING_STEP.VERDICT);
+  }
+
+  if (lacksRuntimeCost(planText)) {
+    missing.push(MISSING_STEP.RUNTIME_COST);
   }
 
   return missing;

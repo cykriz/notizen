@@ -75,6 +75,8 @@ Q1 | <open question the plan does not answer>
 - **Duplication findings name both sides**: `Evidence: lib/a.ts:10-30 vs lib/b.ts:40-60`.
 - **Every deviation is a finding.** `SCOPE` confirms coverage only and never replaces one.
 - `Q` lines only for real gaps in the plan, not as a list of suggestions.
+- **`Round: 2`** as the prompt's last line: the capped second and last run (`scripts/plan-review-cap.ts`).
+  Report `high` findings only — header lines stay, `medium`/`low` are left out.
 
 ## 5. Forbidden
 

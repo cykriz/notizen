@@ -20,7 +20,7 @@ import {
   renderAltPrompt,
 } from './plan-review-plan';
 import { type RoundReviewState, findAnchorIndex, roundReviewState } from './plan-review-round';
-import { extractSection, withoutSection } from './plan-review-sections';
+import { extractSection } from './plan-review-sections';
 import {
   type TranscriptLine,
   findPlanFilePath,
@@ -46,8 +46,9 @@ function planText(...sections: string[]): string {
 const COMPLETE_PLAN = planText(BIG_FILES, VERDICT);
 const readComplete = () => COMPLETE_PLAN;
 
-function reviewedThisRound(state: RoundReviewState): boolean {
-  return state.lastReviewIndex >= 0;
+/** A reviewer start after the anchor; `reviews` holds the whole session. */
+function reviewedThisRound(state: RoundReviewState, lines: TranscriptLine[]): boolean {
+  return state.reviews.some((run) => run.index > findAnchorIndex(lines));
 }
 
 /**
@@ -232,7 +233,7 @@ describe('harness-written lines', () => {
     const lines = transcript(...body);
 
     expect(findAnchorIndex(lines)).toBe(0);
-    expect(reviewedThisRound(roundReviewState(lines))).toBe(true);
+    expect(reviewedThisRound(roundReviewState(lines), lines)).toBe(true);
     expect(decide({}, transcript(planMode(), ...body), NEEDS_REVIEW, readComplete).kind).toBe('skip');
   });
 
@@ -252,7 +253,7 @@ describe('harness-written lines', () => {
     );
 
     expect(findAnchorIndex(lines)).toBe(2);
-    expect(reviewedThisRound(roundReviewState(lines))).toBe(true);
+    expect(reviewedThisRound(roundReviewState(lines), lines)).toBe(true);
     expect(roundReviewState(lines).roundStartTs).toBe(ts);
   });
 
@@ -293,7 +294,7 @@ describe('findAnchorIndex', () => {
     const lines = transcript(userTurn(), agentCall('plan-reviewer'), exitPlanModeCall('toolu_exit'));
 
     expect(findAnchorIndex(lines)).toBe(0);
-    expect(reviewedThisRound(roundReviewState(lines))).toBe(true);
+    expect(reviewedThisRound(roundReviewState(lines), lines)).toBe(true);
   });
 
   test('returns -1 for a transcript without an anchor', () => {
@@ -303,23 +304,26 @@ describe('findAnchorIndex', () => {
 
 describe('roundReviewState', () => {
   test('a reviewer start after the anchor counts for this round', () => {
-    const state = roundReviewState(transcript(userTurn(), agentCall('plan-reviewer')));
+    const lines = transcript(userTurn(), agentCall('plan-reviewer'));
+    const state = roundReviewState(lines);
 
-    expect(reviewedThisRound(state)).toBe(true);
+    expect(reviewedThisRound(state, lines)).toBe(true);
     expect(state.everReviewed).toBe(true);
   });
 
   test('a reviewer start before the anchor counts only as everReviewed', () => {
-    const state = roundReviewState(transcript(agentCall('plan-reviewer'), userTurn()));
+    const lines = transcript(agentCall('plan-reviewer'), userTurn());
+    const state = roundReviewState(lines);
 
-    expect(reviewedThisRound(state)).toBe(false);
+    expect(reviewedThisRound(state, lines)).toBe(false);
     expect(state.everReviewed).toBe(true);
   });
 
   test('does not mistake other subagents for the reviewer', () => {
-    const state = roundReviewState(transcript(userTurn(), agentCall('Explore'), agentCall('Plan')));
+    const lines = transcript(userTurn(), agentCall('Explore'), agentCall('Plan'));
+    const state = roundReviewState(lines);
 
-    expect(reviewedThisRound(state)).toBe(false);
+    expect(reviewedThisRound(state, lines)).toBe(false);
     expect(state.everReviewed).toBe(false);
   });
 
@@ -453,7 +457,10 @@ describe('decide', () => {
     const lines = transcript(planMode(), userTurn(), agentCall('plan-reviewer'));
     const decision = decide({}, lines, NEEDS_REVIEW, readComplete);
 
-    expect(decision).toMatchObject({ kind: 'deny', missing: [MISSING_STEP.ALTERNATIVES_SEARCH] });
+    expect(decision).toMatchObject({
+      kind: 'deny',
+      missing: [MISSING_STEP.ALTERNATIVES_SEARCH, MISSING_STEP.PLAN_REVIEW],
+    });
   });
 
   test('review before the search → deny, the review is stale', () => {
@@ -470,19 +477,14 @@ describe('decide', () => {
 
     expect(decide({}, lines, NEEDS_REVIEW, readComplete)).toMatchObject({
       kind: 'deny',
-      missing: [MISSING_STEP.ALTERNATIVES_SEARCH],
+      missing: [MISSING_STEP.ALTERNATIVES_SEARCH, MISSING_STEP.PLAN_REVIEW],
     });
   });
 
-  test('a search from an earlier round counts while ## Problem is unchanged; the reviewer does not', () => {
+  test('search and review from an earlier round both count while ## Problem is unchanged (review cap)', () => {
     const lines = transcript(planMode(), userTurn(), ...FULL_ROUND, userTurn('tweak the plan'));
 
-    expect(decide({}, lines, NEEDS_REVIEW, readComplete)).toMatchObject({
-      kind: 'deny',
-      missing: [MISSING_STEP.PLAN_REVIEW],
-    });
-    expect(decide({}, [...lines, ...transcript(agentCall('plan-reviewer'))], NEEDS_REVIEW, readComplete).kind)
-      .toBe('skip');
+    expect(decide({}, lines, NEEDS_REVIEW, readComplete).kind).toBe('skip');
   });
 
   test('a changed ## Problem invalidates the earlier round\'s search', () => {
@@ -558,10 +560,11 @@ describe('decide', () => {
     expect(decide({}, lines, NEEDS_NONE, readComplete).kind).toBe('skip');
   });
 
-  test('re-entry, plan written during this round → deny', () => {
+  test('re-entry, plan written during this round for a new problem → deny', () => {
     const lines = transcript(planMode(), ...FULL_ROUND, userTurn());
+    const newProblem = () => COMPLETE_PLAN.replace(PROBLEM, 'A different question.');
 
-    expect(decide({}, lines, NEEDS_REVIEW, readComplete).kind).toBe('deny');
+    expect(decide({}, lines, NEEDS_REVIEW, newProblem).kind).toBe('deny');
   });
 
   test('no plan written (research) → skip', () => {
@@ -578,7 +581,7 @@ describe('decide', () => {
     expect(decide({}, transcript(userTurn()), NEEDS_REVIEW, readComplete).kind).toBe('skip');
   });
 
-  test('a rejection followed by a plan change runs the review again, not the unchanged search', () => {
+  test('a rejection followed by a plan change keeps search and review (review cap)', () => {
     const lines = transcript(
       planMode(),
       userTurn(),
@@ -587,10 +590,7 @@ describe('decide', () => {
       toolResult('toolu_exit', 'rejected'),
     );
 
-    expect(decide({}, lines, NEEDS_REVIEW, readComplete)).toMatchObject({
-      kind: 'deny',
-      missing: [MISSING_STEP.PLAN_REVIEW],
-    });
+    expect(decide({}, lines, NEEDS_REVIEW, readComplete).kind).toBe('skip');
   });
 
   test('a rejection without a plan change needs no new run', () => {
@@ -642,10 +642,11 @@ describe('decide with the real planNeedsReview', () => {
     expect(decide({}, reEntry(), planNeedsReview, readComplete).kind).toBe('skip');
   });
 
-  test('re-entry with a plan written in this round → deny', () => {
+  test('re-entry with a plan for a new problem written in this round → deny', () => {
     setMtime('2026-08-03T14:40:00.000Z');
+    const newProblem = () => COMPLETE_PLAN.replace(PROBLEM, 'A different question.');
 
-    expect(decide({}, reEntry(), planNeedsReview, readComplete)).toMatchObject({ kind: 'deny', planFilePath: plan });
+    expect(decide({}, reEntry(), planNeedsReview, newProblem)).toMatchObject({ kind: 'deny', planFilePath: plan });
   });
 });
 
@@ -776,7 +777,8 @@ describe('missingSteps', () => {
   const runs = (overrides: Partial<RoundRuns>): RoundRuns => ({
     lastSearchIndex: 1,
     lastSearchTier: SEARCH_TIER.FULL,
-    lastReviewIndex: 2,
+    reviews: [{ index: 2, verdict: 'approve', pending: false, resultIndex: 3, highs: [] }],
+    lastDecisionIndex: 0,
     ...overrides,
   });
 
@@ -787,88 +789,8 @@ describe('missingSteps', () => {
   test('a raised tier after a short search asks for one more search', () => {
     expect(missingSteps(runs({ lastSearchTier: SEARCH_TIER.SHORT }), COMPLETE_PLAN)).toEqual([
       MISSING_STEP.ALTERNATIVES_SEARCH,
+      MISSING_STEP.PLAN_REVIEW,
     ]);
   });
 });
 
-describe('decide carries an earlier review over Context-only edits', () => {
-  const APPROACH = '## Approach\nIndex rebuilt on every write.';
-  const reviewed = planText('## Context\nMeasured: 40 ms.', APPROACH, BIG_FILES, VERDICT);
-  const read = (text: string) => () => text;
-
-  /** Round 1 reviews `plan` and calls `ExitPlanMode` with it; round 2 opens with a new user turn. */
-  function priorRound(plan: string | undefined, opts: { reviewer?: boolean; path?: string } = {}): string[] {
-    return [
-      planMode(),
-      userTurn(),
-      searchCall(),
-      ...(opts.reviewer === false ? [] : [agentCall('plan-reviewer')]),
-      exitPlanModeCall('toolu_exit1', { plan, planFilePath: opts.path ?? PLAN }),
-      toolResult('toolu_exit1', 'User chose to stay in plan mode'),
-      userTurn('add the measurements'),
-    ];
-  }
-
-  test('only ## Context changed → skip', () => {
-    const edited = reviewed.replace('40 ms', '38 ms, p95 61 ms');
-
-    expect(decide({}, transcript(...priorRound(reviewed)), NEEDS_REVIEW, read(edited)).kind).toBe('skip');
-  });
-
-  test.each([
-    ['## Approach changed', reviewed.replace('every write', 'every read')],
-    ['## Files changed', reviewed.replace('`lib/b.ts`', '`lib/c.ts`')],
-    ['a new section', `${reviewed}\n\n## Risks\nNone.`],
-    ['text before the first heading', `Draft\n${reviewed}`],
-  ])('%s → deny with plan-review', (_, edited) => {
-    expect(decide({}, transcript(...priorRound(reviewed)), NEEDS_REVIEW, read(edited))).toMatchObject({
-      kind: 'deny',
-      missing: [MISSING_STEP.PLAN_REVIEW],
-    });
-  });
-
-  test.each([
-    ['the earlier call carries no plan', priorRound(undefined)],
-    ['the earlier call is for another plan', priorRound(reviewed, { path: '/other/plan.md' })],
-    ['the plan was never reviewed', priorRound(reviewed, { reviewer: false })],
-  ])('negative control: %s → deny', (_, lines) => {
-    expect(decide({}, transcript(...lines), NEEDS_REVIEW, read(reviewed)).kind).toBe('deny');
-  });
-
-  test('negative control: the earlier round missed its verdict → deny', () => {
-    const unvoted = reviewed.replace(VERDICT, '## Alternatives\nnone');
-
-    expect(decide({}, transcript(...priorRound(unvoted)), NEEDS_REVIEW, read(unvoted)).kind).toBe('deny');
-  });
-
-  test('transitive: a round that passed by carry-over still leads back to the review', () => {
-    const second = reviewed.replace('40 ms', '38 ms');
-    const third = reviewed.replace('40 ms', '35 ms');
-    const lines = transcript(
-      ...priorRound(reviewed),
-      exitPlanModeCall('toolu_exit2', { plan: second, planFilePath: PLAN }),
-      toolResult('toolu_exit2', 'User chose to stay in plan mode'),
-      userTurn('one more number'),
-    );
-
-    expect(decide({}, lines, NEEDS_REVIEW, read(third)).kind).toBe('skip');
-  });
-});
-
-describe('withoutSection', () => {
-  test('drops the section with its ### subsections, keeps the rest', () => {
-    const text = '# Plan\nintro\n## Context\nwhy\n### Data\n40 ms\n## Approach\ndo it';
-
-    expect(withoutSection(text, '## Context')).toBe('# Plan\nintro\n## Approach\ndo it');
-  });
-
-  test('a fenced heading is not a section', () => {
-    const text = '## Approach\n```\n## Context\n```\ndo it';
-
-    expect(withoutSection(text, '## Context')).toBe(text);
-  });
-
-  test('only the first matching section is removed', () => {
-    expect(withoutSection('## Context\na\n## Context\nb', '## Context')).toBe('## Context\nb');
-  });
-});

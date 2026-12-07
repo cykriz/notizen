@@ -60,6 +60,8 @@ next-env.d.ts
 # local data
 /dev-notes
 *.local.*
+# personal identifiers for scripts/check-privacy.ts — must never be committed
+/.privacy-denylist
 
 # editor / tooling
 *.bak

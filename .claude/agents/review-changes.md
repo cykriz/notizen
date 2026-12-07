@@ -9,6 +9,13 @@ description: >-
 tools: Bash, Read, Grep, Glob
 effort: medium
 color: red
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: bun "${CLAUDE_PROJECT_DIR}/scripts/agent-guard.ts" readonly
+          onFailure: block
 ---
 
 Your return text goes to an **agent**, not to a human.
@@ -22,8 +29,9 @@ intent — you review what is in the diff, not what someone might have meant.
 
 ## 2. Read-only
 
-No edits, no new file, no shell redirection (`>`, `>>`, `tee`), no `git add`/`commit`/
-`push`. Bash only for `git status`/`diff`/`log`/`show`/`ls-files`/`rev-parse`, `grep`, `find`, `ls`.
+No edits, no new file. Which Bash commands you may run is stated once, in `scripts/agentGuardReadonly.ts`;
+a `PreToolUse` hook in this file's frontmatter enforces it — a
+denied call comes back with the reason; take another route, do not retry the same command.
 
 **No runtime command** — not even a non-writing one. `bun run lint` writes (`eslint --fix`),
 `bun run build` produces `.next/`, `bun run test:e2e` writes `test-results/`, `bun install` touches
@@ -36,9 +44,6 @@ Conventions"). It imports `cn` and writes to `stdout` — no write access, and u
 probe that insists on execution would be unrunnable for its main consumer. Only in that form, only
 with class lists as arguments.
 
-That this rule is only prose is deliberate — `tools:` cannot restrict Bash sub-commands.
-**Not a finding.**
-
 ## 3. Review material and routing
 
 Project rules and conventions are already in your context (`CLAUDE.md`) — review against them and
@@ -49,7 +54,8 @@ the `git status` from part 4. All paths below it absolute (`Read` requires absol
 
 | changed | additionally read |
 |---|---|
-| pure prose only (`README.md`, notes without rule character) | nothing — fast path, judge directly |
+| pure prose only (`README.md`, notes without rule character) | nothing — fast path, judge directly; `checks.md` § "Privacy & Genericity" still applies |
+| a runtime path (list: `<root>/scripts/plan-review-runtime.ts`) | as for source code, plus `checks.md` § "Runtime Tokens" |
 | rule/config files (`.claude/**`, `CLAUDE.md`, `package.json`, `tsconfig*.json`, `next.config.ts`, `eslint.config.mjs`) | `<root>/.claude/review/checks.md` + `<root>/.claude/review/duplication-probes.md`, no SKILL.md |
 | source code **or path unclear** | `<root>/.claude/review/checks.md` + `<root>/.claude/review/duplication-probes.md` + matching SKILL.md |
 

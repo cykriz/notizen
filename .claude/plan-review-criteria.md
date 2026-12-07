@@ -42,6 +42,7 @@ Three parts are exempt from both rules — never a line copied verbatim, never d
 - ✅/⚠️/❌ Rollback / reversibility
 - ✅/⚠️/❌ Affected files named concretely
 - ✅/⚠️/❌ Problem statement & alternatives verdict — `.claude/plan-alternatives-criteria.md` §§ "Problem statement", "Files", "Context", "Comparison & verdict"
+- ✅/⚠️/❌/n/a Runtime cost — when `## Files` touches a runtime path: `## Runtime cost` per `.claude/plan-alternatives-criteria.md` § "Runtime cost", every call in it checked against `.claude/review/checks.md` § "Runtime Tokens"; re-measure stated sizes instead of adopting them
 
 ## Notes App / Project Invariants (✅/⚠️/❌/n/a)
 

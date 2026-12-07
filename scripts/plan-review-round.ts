@@ -2,6 +2,7 @@
  * Where the current plan mode round begins, and what happened inside it. Built on the line-level readers
  * in `plan-review-transcript.ts`; the decision it feeds lives in `plan-review-gate.ts`.
  */
+import { lastAnswerIndex, resultTexts, reviewRun } from './plan-review-cap';
 import {
   type MissingStep,
   type RoundRuns,
@@ -10,7 +11,6 @@ import {
   parseSearchPrompt,
   problemSection,
 } from './plan-review-plan';
-import { withoutSection } from './plan-review-sections';
 import {
   type ContentPart,
   type TranscriptLine,
@@ -89,10 +89,12 @@ export interface RoundReviewState extends RoundRuns {
  */
 export function roundReviewState(lines: TranscriptLine[]): RoundReviewState {
   const anchorIndex = findAnchorIndex(lines);
+  const results = resultTexts(lines);
   const state: RoundReviewState = {
     lastSearchIndex: -1,
     lastSearchTier: null,
-    lastReviewIndex: -1,
+    reviews: [],
+    lastDecisionIndex: Math.max(lastUserTurnIndex(lines), lastAnswerIndex(lines)),
     everReviewed: false,
     roundStartTs: anchorIndex < 0 ? null : lines[anchorIndex].timestamp ?? null,
     priorSearch: null,
@@ -106,15 +108,17 @@ export function roundReviewState(lines: TranscriptLine[]): RoundReviewState {
 
       state.everReviewed ||= isReviewer;
 
+      if (isReviewer) {
+        state.reviews.push(reviewRun(i, part.id, results));
+      }
+
       if (i <= anchorIndex) {
         state.priorSearch = search === null ? state.priorSearch : { ...search, index: i };
         state.priorReviewIndex = isReviewer ? i : state.priorReviewIndex;
         continue;
       }
 
-      if (isReviewer) {
-        state.lastReviewIndex = i;
-      } else if (search !== null) {
+      if (search !== null) {
         state.lastSearchIndex = i;
         state.lastSearchTier = search.tier;
       }
@@ -128,7 +132,7 @@ export function roundReviewState(lines: TranscriptLine[]): RoundReviewState {
  * The search sees nothing but `## Problem`, so an earlier round's search still answers it while that
  * section is unchanged — re-running it would only repeat the same blind input. Only a search a reviewer
  * followed counts: a failed or `PROBLEM-INSUFFICIENT` run is never proven used. The reviewer itself is
- * not carried over: it reads the whole plan, which this round may have changed.
+ * carried by the review cap (`plan-review-cap.ts`), counted after this search.
  */
 export function carryOverSearch(state: RoundReviewState, problem: string | null): RoundRuns {
   const prior = state.priorSearch;
@@ -147,31 +151,4 @@ export function carryOverSearch(state: RoundReviewState, problem: string | null)
 /** The gate's rule for "this round is reviewed": every step since the anchor, or carried over. */
 export function missingFor(state: RoundReviewState, planText: string): MissingStep[] {
   return missingSteps(carryOverSearch(state, problemSection(planText)), planText);
-}
-
-const CONTEXT_HEADING = '## Context';
-
-/**
- * Whether an earlier `ExitPlanMode` call already carried this plan, reviewed, with only `## Context`
- * differing. The text is the copy the harness logs with each call (the model sends `{}`), and "reviewed"
- * is `missingFor` replayed on the transcript up to that call — so a call that passed only through
- * this carry-over does not count itself, but the reviewed call it matched still does.
- */
-export function reviewedBefore(lines: TranscriptLine[], planFilePath: string, planText: string): boolean {
-  const scope = withoutSection(planText, CONTEXT_HEADING);
-
-  return lines.some((line, i) =>
-    contentParts(line).some((part) => {
-      const plan = part.input?.plan;
-
-      if (part.type !== 'tool_use' || part.name !== EXIT_PLAN_MODE || plan === undefined) {
-        return false;
-      }
-
-      if (part.input?.planFilePath !== planFilePath || withoutSection(plan, CONTEXT_HEADING) !== scope) {
-        return false;
-      }
-
-      return missingFor(roundReviewState(lines.slice(0, i)), plan).length === 0;
-    }));
 }

@@ -1,0 +1,5 @@
+# Personal identifiers that scripts/check-privacy.ts must never let into a commit.
+# Copy to .privacy-denylist (gitignored) and put one real value per line — your name,
+# private domains, usernames. Lines starting with # are comments. Never commit the copy.
+Jane Example
+jane.example.org

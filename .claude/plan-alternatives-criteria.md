@@ -9,11 +9,11 @@ Consumers, each pointing here instead of copying:
 - **Subagent `plan-alternatives`**: § "Problem statement" (input check), § "What counts as better",
   § "Search procedure".
 - **Main agent**, guided by `scripts/plan-review-protocol.md`: § "Problem statement", § "Files",
-  § "Context", § "Comparison & verdict".
-- **`plan-reviewer` and `/plan-review`**: § "Problem statement", § "Context" and § "Comparison & verdict", through the
-  line in `.claude/plan-review-criteria.md` § "Generic Quality".
+  § "Context", § "Runtime cost", § "Comparison & verdict".
+- **`plan-reviewer` and `/plan-review`**: § "Problem statement", § "Context", § "Runtime cost" and
+  § "Comparison & verdict", through the lines in `.claude/plan-review-criteria.md` § "Generic Quality".
 
-The gate (`scripts/plan-review-gate.ts`) parses the headings `## Problem`, `## Files` and
+The gate (`scripts/plan-review-gate.ts`) parses the headings `## Problem`, `## Files`, `## Runtime cost` and
 `## Alternatives` verbatim. Their content may be German; the headings stay as written.
 
 ## Problem statement
@@ -40,10 +40,18 @@ lowers the tier and is therefore a finding of severity **high**.
 
 ## Context
 
-`## Context` holds measurements, explanations and background — nothing the plan decides. It is the
-only section an edit to which keeps an earlier review valid (`reviewedBefore` in
-`scripts/plan-review-round.ts`); any other edit to a reviewed plan sends it through the review again.
+`## Context` holds measurements, explanations and background — nothing the plan decides. A later review
+run is capped (`scripts/plan-review-cap.ts`), so a reviewer may never see what is added after it: keep
+anything that decides outside `## Context`, where the next run, if there is one, reads it as the plan.
 A decision, approach or file change placed under `## Context` is a finding of severity **high**.
+
+## Runtime cost
+
+`## Runtime cost` is mandatory once `## Files` touches a runtime path (`scripts/plan-review-runtime.ts`,
+the only list of them; the gate denies `runtime-cost` without it). Per run in production: every model,
+tool and context call the change causes, with count and size — measured where the source allows it
+(e.g. `bun -e` over `renderCompact`, byte counts of the files read), otherwise marked `[Assumption]`. Without numbers
+the reviewer can only judge prose.
 
 ## What counts as better
 
@@ -51,7 +59,10 @@ An alternative is better only when it is **at least as safe** and also
 
 - needs less code, or
 - is cleaner: fewer parallel definitions of the same thing, less discipline required, deviations caught
-  mechanically (types, runtime checks, tests that cannot be skipped) instead of by review.
+  mechanically (types, runtime checks, tests that cannot be skipped) instead of by review, or
+- costs fewer runtime tokens per production run, judged by `.claude/review/checks.md` § "Runtime Tokens"
+  — a cheaper mechanism (one bulk call instead of a chain, knowledge loaded only on demand) is found only
+  without the plan's solution in view.
 
 Ideal is all three at once. **Less safe is never better**, however small. A tie is not better. An
 alternative that needs a package outside `CLAUDE.md` § Approved Packages counts its approval as rework,
@@ -97,6 +108,7 @@ Best found: <mechanism in one clause, or "nothing beyond the direct approach">
 Safety: <plan vs. alternative — which guarantees each one catches mechanically>
 Code: <plan ~N lines vs. alternative ~M lines>
 Cleanliness: <parallel definitions / discipline needed, plan vs. alternative>
+Runtime tokens: <plan vs. alternative, per production run — or n/a (no runtime path in ## Files)>
 Rework: <what switching costs now>
 Verdict: keep | adopted | user — <the carrying evidence>
 ```

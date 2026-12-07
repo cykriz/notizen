@@ -3,8 +3,9 @@
 Single source, with `duplication-probes.md` beside it, for the duplication probes, the simplicity checks
 and the severity floors. `.claude/plan-review-criteria.md` applies §§ "2a" / "2b" / "Correctness &
 Bugs" / "Next.js Specifics" / "Style & Conventions" / "Severity Floors" to plans **by reference**, so
-changing a rule here changes the plan review too — intentionally. Those six section titles are
-load-bearing: rename one and the reference breaks silently, so update it in the same edit.
+changing a rule here changes the plan review too — intentionally. Those six section titles, and
+"Runtime Tokens" (referenced by the plan criteria and `review-changes`), are load-bearing: rename one
+and the reference breaks silently, so update it in the same edit.
 
 Duplication and unnecessary complexity are **first-class defects** here, not garnish on a correctness
 review. § "Step 1" (`duplication-probes.md`) is mandatory and runs before anything else.
@@ -138,6 +139,44 @@ by looking from the doc back at the tree.
   element. Require an assertion on real geometry (`boundingBox()`, `getComputedStyle`, two siblings'
   relative position), or a stated reason why geometry is irrelevant here.
 
+## Security
+
+Facts live in `.claude/skills/proxy/SKILL.md` (proxy, public paths, API key, per-user data) and
+`.claude/skills/architecture/references/routes.md` (API contract, server actions, share segment, paperless
+passthrough) — read the matching one, do not restate it here. Per change, answer with the line that proves it:
+
+- **Auth boundary.** A new or widened `access` (`public`, or `cookie` → `key`), a new public path in
+  `proxy.ts`, or a server action without `requireAuthSession()` and Zod input: is the widening wanted, and
+  does it reach no data of another user?
+- **Data root.** A filesystem path built from request input (note id, file name, tag) must resolve under
+  `getUserDataDir()` — show the check that rejects `..`, absolute paths and separators.
+- **Secrets.** No token, key, password hash or env value in a response body, a log line, an error message
+  or a client bundle (a server-only env read from a `"use client"` module).
+- **Rendering.** User markdown and attachment names reach the DOM only through the sanitising renderer — a
+  new `dangerouslySetInnerHTML` or raw-HTML option is a finding.
+- **Share segment.** A shared note serves that note and its attachments, nothing else of the owner.
+
+## Privacy & Genericity
+
+`scripts/check-privacy.ts` blocks the mechanical cases (e-mail, home path, private IPv4, token shapes,
+the maintainer's local identifiers) on push and in CI. Yours is the residue it cannot see: names, company
+or customer names, private hostnames and domains in code, comments, docs, tests, fixtures and commit
+text. Report place and kind (`company name`), **never the value**. And the other direction: a value made
+generic must keep its information — a placeholder that says what belongs there, the reason behind a rule.
+
+## Runtime Tokens
+
+Applies to diffs and plans touching a runtime path — the list lives only in
+`scripts/plan-review-runtime.ts`. A model pays for every byte it reads there, in every production run:
+
+- Load only what the task needs: sections (`section`/`head`) instead of whole notes, list mode instead
+  of full reads.
+- One bulk call with field selection instead of a chain of single calls; nothing fetched twice per run.
+- Spec text (`summary`, `description`, `.describe()`) grows only with information a client acts on; a
+  sentence the compact view (`/api/help`) carries twice is a finding.
+- Knowledge not every run needs goes behind a pointer the model follows on demand, not into always-read text.
+- A raised budget in `lib/runtimeBudget.json` names what the extra bytes buy.
+
 ## Severity Floors
 
 These are minimums, not ceilings. Raise them when the impact warrants it.
@@ -168,6 +207,10 @@ These are minimums, not ceilings. Raise them when the impact warrants it.
 - An existing export left without callers by this diff → **Minor**
 - API docs that no longer match the behaviour of an API-key operation (`route()` `summary`/`description`,
   `.describe()`, `info.description`, the `notizen-api` skill) — an external model then works from wrong docs → **High**
+- Personal data or a secret in the diff, or an auth boundary widened without a stated reason → **High**
+- A value made generic that loses its information (placeholder without meaning, deleted reason) → **Medium**
+- A runtime-path change that grows what a model reads per run with no information gained, or a
+  budget raise without its reason → **Medium**; a call chain where one bulk call does → **High**
 - A breach of the review rule in `architecture` › `routes.md` § API contract (route method outside
   `route()`/`rawRoute()` and the like) — the response escapes validation and the spec → **High**
 

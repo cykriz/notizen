@@ -447,16 +447,26 @@ and then the `plan-reviewer` subagent have run, and returns `scripts/plan-review
 reason. It reads the transcript path the harness passes in, `statSync`s and reads the plan file,
 and writes nothing unless `PLAN_REVIEW_GATE_DEBUG` is set. It is fail-open and never returns
 `allow`, so the approval dialog always reaches you. Read it — `scripts/plan-review-gate.ts` plus
-the `plan-review-{transcript,round,plan,sections,file,deny}.ts` modules it imports, each under 200 lines.
+the `plan-review-{transcript,round,plan,sections,file,deny,cap,runtime}.ts` modules it imports, each under 200 lines.
 
-If you would rather not run repo code in your sessions, delete `.claude/settings.json`.
-Everything else under `.claude/` (skills, agents, review criteria) is documentation and
-executes nothing.
+**Two agent files register hooks too.** `.claude/agents/review-changes.md` and
+`.claude/agents/plan-alternatives.md` run `scripts/agent-guard.ts` (with `agentGuardReadonly.ts`) as a
+`PreToolUse` hook while that subagent is active: it denies a review agent's writing shell commands and
+the search agent's reads outside the repo and its scratchpad. It reads only its stdin and writes nothing.
+
+If you would rather not run repo code in your sessions, delete `.claude/settings.json` and the `hooks:`
+blocks of those two agent files. Everything else under `.claude/` (skills, review criteria) is
+documentation and executes nothing.
 
 **`bun install` also activates the repo's git hooks.** Its `prepare` script sets
 `core.hooksPath` to `scripts/hooks/`, so every `git commit` runs `scripts/hooks/pre-commit` (language
 check, lint, typecheck, unit tests) and `scripts/hooks/commit-msg` (English commit messages). This
-local setting overrides a global `core.hooksPath` in this repo. To opt out, install with
+local setting overrides a global `core.hooksPath` in this repo. Every `git push` runs
+`scripts/hooks/pre-push`, which checks every pushed commit — added lines and message — for personal data
+(`scripts/check-privacy.ts --range`: e-mail, home path, private IPv4, token shapes, and the identifiers in your gitignored `.privacy-denylist`),
+which also catches commits made with `git commit --no-verify`; output names place and kind, never the value.
+CI repeats that check for `origin/production..HEAD`, since `git push --no-verify` skips the hook.
+To opt out, install with
 `bun install --ignore-scripts` or run `git config --unset core.hooksPath` — `bun test` then fails on
 purpose (`scripts/gitHooks.test.ts`), so inactive hooks never go unnoticed.
 

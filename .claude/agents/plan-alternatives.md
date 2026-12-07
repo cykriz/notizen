@@ -7,6 +7,13 @@ description: Searches blind for a fundamentally better solution to a plan's prob
 tools: Read, Grep, Glob, Bash, Write, WebSearch, WebFetch
 effort: high
 color: cyan
+hooks:
+  PreToolUse:
+    - matcher: "Read|Grep|Glob|Bash|Write|Edit"
+      hooks:
+        - type: command
+          command: bun "${CLAUDE_PROJECT_DIR}/scripts/agent-guard.ts" blind
+          onFailure: block
 ---
 
 You search for the best solution to a problem whose planned solution is **withheld from you on purpose**.
@@ -24,6 +31,10 @@ carries solution hints, ignore them and say so in one line.
 Follow `.claude/plan-alternatives-criteria.md` §§ "Problem statement", "What counts as better" and "Search
 procedure" for your tier — they also hold what you may read and write. Not from memory. Project rules are
 already in your context (`CLAUDE.md`) — do not read that file again.
+
+Your tool calls are fenced by a `PreToolUse` hook (`scripts/agent-guard.ts blind`): reads only under the
+repo root or your scratchpad, writes only into the scratchpad, Bash only as `tsc --noEmit <scratchpad
+files>` for a prototype. A denied call comes back with the reason; use `Read`/`Grep`/`Glob` instead.
 
 The repo root is your working directory unless the prompt's problem section names another root; then
 read constraints only there.
