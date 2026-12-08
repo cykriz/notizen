@@ -58,4 +58,5 @@ RUN mkdir -p /app/data
 
 EXPOSE 3000
 
-CMD ["bun", "server.js"]
+# Not `bun server.js` directly — why: scripts/serve.ts.
+CMD ["bun", "scripts/serve.ts"]
