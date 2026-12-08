@@ -50,7 +50,8 @@ Used from here too, but inventoried elsewhere by path class:
 | DeleteNoteDialog | `app/(app)/DeleteNoteDialog.tsx` — note deletion confirmation (on ConfirmDeleteDialog) |
 | DeleteTagFolderDialog | `app/(app)/DeleteTagFolderDialog.tsx` — tag folder deletion confirmation (on ConfirmDeleteDialog) |
 | FailedSyncDialog | `app/(app)/FailedSyncDialog.tsx` — the failed-sync inspector: lists every failed entry with title, folder, storage location, cause and content, plus per-entry open/retry/copy/discard. Owns the two-step "Alle verwerfen" confirmation in its footer (`FailedSyncFooter`), so there is no separate confirm dialog. Rows in `FailedSyncRow` / `FailedSyncRowDetails`, data via `useFailedSyncDetails`. Opened from SyncStatusIndicator (also while offline) and from the sync-fehler TagNavigation toolbar |
-| NoteListItem | `app/(app)/NoteListItem.tsx` — note list entry |
+| NoteListItem | `app/(app)/NoteListItem.tsx` — note list entry (all notes, tag folder, pinned group); flex row, so the truncated title runs up to the visible controls (attachment count + NoteRowMenu; from lg they share one grid cell, trigger on hover/focus); row highlight on the li |
+| NoteRowMenu | `app/(app)/NoteRowMenu.tsx` — a note row's ⋯ menu (pin/unpin, move to trash + `DeleteNoteDialog`) on MenuPopover |
 | MobileBottomNav | `app/(app)/MobileBottomNav.tsx` — bottom tab bar with the round search button between the two tabs, the only pointer-driven way into the palette (`paletteStore.set(true)`). Every tab tap (active one too) pulls via `refreshFromServer`. `lg:hidden`, not `md:hidden`: that is where `useIsMobile` and the Sheet sidebar switch over, so between 768 and 1023px the bar used to be gone with nothing in its place |
 | useVisualViewportHeight | `hooks/useVisualViewportHeight.ts` — tracks `window.visualViewport`; sets `--app-h` on `<html>` and toggles `data-keyboard-open` so the app shell shrinks and mobile UI hides when the on-screen keyboard opens |
 | useNoteKeyboardShortcuts | `hooks/useNoteKeyboardShortcuts.ts` — the note editor's Escape (two-stage: leave edit mode, else offer to delete an untitled note) plus Mod+O / Mod+Shift+O via `useGlobalShortcut`. Escape keeps its own bubble-phase listener: it is no Mod combo, and its `preventDefault` is what `useNoteSelection` reads to see the key was consumed |
@@ -78,15 +79,16 @@ Used from here too, but inventoried elsewhere by path class:
 | NoteEditor | `app/(app)/notes/[id]/NoteEditor.tsx` — note editing logic |
 | NoteHeader | `app/(app)/notes/[id]/NoteHeader.tsx` — note header: title, tags, outline (desktop), "Vorschau" (edit mode only — preview → edit is a tap on the note), font size, copy, ⋯ menu |
 | NoteFontSizeMenu | `components/NoteFontSizeMenu.tsx` — font-size popover shared by NoteHeader (passes `triggerClassName={NOTE_HEADER_ICON}`) and `SharedNoteView` (plain `icon-xs`, next to its read-aloud button); writes `noteFontStore` (`lib/noteFontStore.ts`). The step class sits on `<html>`: `NOTE_FONT_SIZE_INIT_SCRIPT` in the root layout's `<head>` sets it before first paint, `noteFontStore.set` swaps it; neither view applies it (steps in `lib/noteFontConstants.ts`) |
-| ChoicePopover | `components/ChoicePopover.tsx` — generic one-of-n popover (trigger button + `menu-row`s, active row `bg-accent` + `aria-pressed`); used by NoteFontSizeMenu and the tag-folder sort field in TagNoteList |
+| MenuPopover | `components/MenuPopover.tsx` — the one trigger + popover shell (placement, arrow, open/active accent) behind ChoicePopover, NoteActionsMenu, NoteRowMenu and ReadAloudControls |
+| ChoicePopover | `components/ChoicePopover.tsx` — generic one-of-n popover on MenuPopover (`menu-row`s, active row `bg-accent` + `aria-pressed`); used by NoteFontSizeMenu and the tag-folder sort field in TagNoteList |
 | NotePageClient | `app/(app)/notes/[id]/NotePageClient.tsx` — note page client logic |
 | TagInput | `app/(app)/notes/[id]/TagInput.tsx` — tag editing with autocomplete |
 | TagBadge | `app/(app)/notes/[id]/TagBadge.tsx` — tag display badge |
-| NoteActionsMenu | `app/(app)/notes/[id]/NoteActionsMenu.tsx` — ⋯ popover in the note header (attachment upload, share, read-aloud, tags on mobile); views menu ⇄ share / read. Calls `useReadAloud` itself (not inside the content) so playback survives closing; opens on the read view while playing |
+| NoteActionsMenu | `app/(app)/notes/[id]/NoteActionsMenu.tsx` — ⋯ popover in the note header, on MenuPopover (attachment upload, share, read-aloud, tags on mobile); views menu ⇄ share / read. Calls `useReadAloud` itself (not inside the content) so playback survives closing; opens on the read view while playing |
 | ShareMenuView | `app/(app)/notes/[id]/ShareMenuView.tsx` — share panel inside the actions menu (expiry select + ShareNoteBody), wraps useShareInfo |
 | ShareNoteBody | `app/(app)/notes/[id]/ShareNoteBody.tsx` — share panel body (fetch state, copy link, expiry display, revoke); rendered inside ShareMenuView |
 | useShareInfo | `app/(app)/notes/[id]/useShareInfo.ts` — hook orchestrating share state lifecycle (fetch, create, revoke, change preset) |
-| ReadAloudControls | `components/ReadAloudControls.tsx` — standalone speaker popover for the share view (the editor uses the ⋯ menu) |
+| ReadAloudControls | `components/ReadAloudControls.tsx` — standalone speaker popover (on MenuPopover) for the share view (the editor uses the ⋯ menu) |
 | useReadAloud | `hooks/useReadAloud.ts` — read-aloud orchestration (system/neural TTS with auto-fallback, voices) returning `ReadAloudPanel` props; host it outside unmounting popover content |
 | ReadAloudPanel | `components/ReadAloudPanel.tsx` — read-aloud popover body (transport, engine + voice pickers, progress/notice) |
 | useSpeech | `hooks/useSpeech.ts` — Web Speech (system) engine: chunked utterances, keep-alive, rate |
