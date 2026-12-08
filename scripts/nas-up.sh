@@ -18,9 +18,11 @@ if [ "$COMPOSE_SRC" != "$REMOTE_DIR/docker-compose.yml" ]; then
 fi
 
 # Stop with SIGTERM first: `rm -f` alone SIGKILLs (exit 137), which DSM mails as
-# "unerwartet beendet". The app exits 0 on SIGTERM (Next's start-server handler).
+# "unerwartet beendet". A SIGTERM ends the app with 0 (scripts/serve.ts).
+# The logged code shows a regression in deploy.log; 137 = the 30 s stop timeout ran out.
 # The rm still clears a `notizen` container created outside compose.
 docker stop -t 30 "$CONTAINER" >/dev/null 2>&1 || true
+echo "stopped $CONTAINER, exit code: $(docker inspect -f '{{.State.ExitCode}}' "$CONTAINER" 2>/dev/null || echo none)"
 docker rm "$CONTAINER" >/dev/null 2>&1 || true
 cd "$REMOTE_DIR"
 docker compose up -d --force-recreate
