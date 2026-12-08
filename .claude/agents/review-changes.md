@@ -117,5 +117,20 @@ Format of a finding line:
   checks that did not run.
 - No trailer line repeating a result that is already a finding.
 - **`GATES:`** names only what goes beyond `bun run lint` + `bun run typecheck` — the main agent
-  runs those anyway per `CLAUDE.md`. So `bun test` for logic in `lib/`, `bun run test:e2e` for
-  changed UI flows, `bun run build` for config/build-relevant files. Otherwise `none`.
+  runs those anyway per `CLAUDE.md`. So `bun test` for logic in `lib/`, `bun run build` for
+  config/build-relevant files, and for changed UI flows **only the affected specs**, in one command:
+  `bun run test:e2e -- <spec> <spec>` (basename without `.spec.ts`, e.g.
+  `bun run test:e2e -- sidebar-icons note-sync`). Otherwise `none`.
+  - **Affected** = (a) every added or modified (not deleted) `e2e/tests/*.spec.ts`; (b) every spec that covers a
+    changed component, label or flow — grep `e2e/tests/` for the component's name, its user-visible
+    labels, `aria-label`s, `data-testid`s and route, and for the changed module's import path and
+    exported identifiers (specs import label constants from `lib/*Constants.ts` by name, not as
+    text). A module without strings of its own (hook, style map) → map its importers instead.
+  - **Bare `bun run test:e2e`** only when: anything under `e2e/` other than a `*.spec.ts` changes
+    (config, global setup/teardown, stubs, `auth.setup.ts`, helpers), or a grep hit lands in such a
+    non-spec file (e.g. `storageHelpers.ts` imports `lib/localCache`); the change is app-wide (root
+    or `(app)` layout, `worker/`, `proxy.ts`, `next.config.ts`, `package.json`/`bun.lock`,
+    `app/globals.css`, `app/custom-components.css`); or the mapping of a changed UI file is not
+    conclusive (no spec found, or its importers span several routes). Narrow only when every changed
+    UI file is positively mapped. The full suite runs in CI on every push to `main` — never name it
+    locally just to be safe.
