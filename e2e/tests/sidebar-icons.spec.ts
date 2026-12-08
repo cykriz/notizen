@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { NEW_FOLDER_LABEL } from '../../lib/constants';
 import { TAG_BREADCRUMB_TO_ROOT_LABEL } from '../../lib/tagConstants';
+import { NOTE_ROW_MENU_LABEL } from '../../lib/noteRowConstants';
 import { PHONE_VIEWPORT, apiCreate, deleteAllNotes, watchForHydrationErrors } from './helpers';
 import { boxOf } from './geometry';
 import { currentLabel } from './tagLocators';
@@ -58,19 +59,24 @@ test.describe('Sidebar list icons on a phone', () => {
     const stepUp = page.getByRole('button', { name: TAG_BREADCRUMB_TO_ROOT_LABEL, exact: true });
     expect(await iconWidth(stepUp)).toBe(20);
 
-    // Every icon button — footer, breadcrumb, row action — has the same touch box and gap.
-    const pin = page.getByRole('button', { name: 'Notiz anheften', exact: true });
-    expect(await iconWidth(pin)).toBe(20);
+    // Every icon button — footer, breadcrumb, the row's "…" trigger — has the same touch box.
+    const menu = page.getByRole('button', { name: NOTE_ROW_MENU_LABEL, exact: true });
+    expect(await iconWidth(menu)).toBe(20);
     const footerBox = await boxOf(footerIcon);
-    for (const button of [stepUp, pin]) {
+    for (const button of [stepUp, menu]) {
       const box = await boxOf(button);
       expect([box.width, box.height]).toEqual([footerBox.width, footerBox.height]);
     }
-    const del = page.getByRole('button', { name: 'Notiz löschen', exact: true });
-    const [pinBox, delBox] = await Promise.all([boxOf(pin), boxOf(del)]);
-    expect(delBox.x - (pinBox.x + pinBox.width)).toBe(4);
-    // The paperclip is an indicator beside its count, sized to the text.
-    expect((await boxOf(pin.locator('..').locator('svg.lucide-paperclip'))).width).toBe(16);
+    // The paperclip is an indicator beside its count, sized to the text, 4px before the trigger.
+    const paperclip = menu.locator('..').locator('svg.lucide-paperclip');
+    expect((await boxOf(paperclip)).width).toBe(16);
+    const [badgeBox, menuBox] = await Promise.all([boxOf(paperclip.locator('..')), boxOf(menu)]);
+    expect(menuBox.x - (badgeBox.x + badgeBox.width)).toBe(4);
+
+    // Pin and delete live in the trigger's menu.
+    await menu.click();
+    await expect(page.getByRole('button', { name: 'Notiz anheften', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Notiz löschen', exact: true })).toBeVisible();
   });
 
   // At a tablet width too: the sidebar is a touch Sheet up to lg, so the row keeps its actions
@@ -82,10 +88,33 @@ test.describe('Sidebar list icons on a phone', () => {
       await expect(currentLabel(page, FOLDER)).toBeVisible({ timeout: 15_000 });
 
       const title = noteRow(page, LONG_TITLE).locator('span.font-medium');
-      const actions = page.getByRole('button', { name: 'Notiz anheften', exact: true }).locator('..');
-      await expect(actions).toHaveCSS('opacity', '1');
+      const actions = page.getByRole('button', { name: NOTE_ROW_MENU_LABEL, exact: true }).locator('..');
+      await expect(actions.getByRole('button')).toHaveCSS('opacity', '1');
       const [titleBox, actionsBox] = await Promise.all([boxOf(title), boxOf(actions)]);
       expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(actionsBox.x);
+      // The title runs up to the controls (count + trigger), not a fixed reserve before them.
+      expect(actionsBox.x - (titleBox.x + titleBox.width)).toBeLessThan(16);
     });
   }
+
+  test('a title without attachments runs up to the trigger, and the highlight spans the row', async ({ page }) => {
+    const title = 'Ohne Anhang, aber mit einem Titel, der deutlich länger als die Seitenleiste ist';
+    await apiCreate(page, '/api/notes', { title, content: 'Inhalt.', tags: [FOLDER] });
+    await page.reload();
+    await page.getByRole('button', { name: 'Notizen', exact: true }).click();
+    await page.locator('[data-sidebar="menu-button"]', { hasText: FOLDER }).click();
+    await expect(currentLabel(page, FOLDER)).toBeVisible({ timeout: 15_000 });
+
+    const link = noteRow(page, title);
+    const item = page.locator('[data-slot="sidebar-menu-item"]', { has: link });
+    const menu = item.getByRole('button', { name: NOTE_ROW_MENU_LABEL, exact: true });
+    const [titleBox, menuBox] = await Promise.all([boxOf(link.locator('span.font-medium')), boxOf(menu)]);
+    expect(menuBox.x - (titleBox.x + titleBox.width)).toBeLessThan(16);
+
+    // Open the note: the active highlight is painted by the row, across title and trigger.
+    await link.click();
+    await page.getByRole('button', { name: 'Notizen', exact: true }).click();
+    await expect(item).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  });
 });

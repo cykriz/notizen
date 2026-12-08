@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { NOTE_ROW_MENU_LABEL } from '../../lib/noteRowConstants';
 import { createNote, deleteAllNotes, goOffline, waitForSave, goOnline, noteIdFromUrl } from './helpers';
 
 test.describe('Data Integrity', () => {
@@ -65,9 +66,9 @@ test.describe('Data Integrity', () => {
     const noteLink = page.getByRole('link', { name: 'Pin-Test' });
     const noteItem = page.locator('li', { has: noteLink });
     await noteLink.hover();
-    await noteItem
-      .getByRole('button', { name: 'Notiz anheften' })
-      .click();
+    // The row's actions sit in its "…" menu, whose panel is portalled out of the row.
+    await noteItem.getByRole('button', { name: NOTE_ROW_MENU_LABEL }).click();
+    await page.getByRole('button', { name: 'Notiz anheften' }).click();
 
     // Wait for the pin update to write to localStorage
     await expect(async () => {

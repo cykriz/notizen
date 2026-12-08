@@ -32,5 +32,5 @@ export const SIDEBAR_LIST_ICON = ICON_20_16;
 
 export const SIDEBAR_BREADCRUMB_BUTTON = `${TOUCH_BOX} lg:size-6 ${SIDEBAR_LIST_ICON}`;
 
-/** A note row's pin and delete: the footer's touch size, the row's 20px box from lg. */
+/** A note row's "…" menu trigger: the footer's touch size, the row's 20px box from lg. */
 export const SIDEBAR_ROW_ACTION = `${TOUCH_BOX} lg:size-5 ${ICON_20_12}`;

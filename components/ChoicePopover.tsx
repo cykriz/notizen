@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Popover, PopoverArrow, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { MenuPopover } from './MenuPopover';
 
 interface ChoicePopoverProps<T extends string> {
   ids: readonly T[];
@@ -40,39 +40,33 @@ export function ChoicePopover<T extends string>({
   const [open, setOpen] = useState(false);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          size={triggerSize}
-          variant="ghost"
-          aria-label={triggerLabel}
-          title={triggerLabel}
-          className={cn(triggerClassName, { 'bg-accent': open })}
-        >
-          {triggerContent}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={-3} className="w-48">
-        <PopoverArrow className="-translate-y-1/2" />
-        <div className="flex flex-col gap-1">
-          {ids.map((id) => (
-            <Button
-              key={id}
-              variant="ghost"
-              className={cn('menu-row', { 'bg-accent': id === value })}
-              aria-pressed={id === value}
-              onClick={() => {
-                onSelect(id);
-                if (closeOnSelect) {
-                  setOpen(false);
-                }
-              }}
-            >
-              {labelOf(id)}
-            </Button>
-          ))}
-        </div>
-      </PopoverContent>
-    </Popover>
+    <MenuPopover
+      open={open}
+      onOpenChange={setOpen}
+      triggerLabel={triggerLabel}
+      triggerContent={triggerContent}
+      triggerSize={triggerSize}
+      triggerClassName={triggerClassName}
+      contentClassName="w-48"
+    >
+      <div className="flex flex-col gap-1">
+        {ids.map((id) => (
+          <Button
+            key={id}
+            variant="ghost"
+            className={cn('menu-row', { 'bg-accent': id === value })}
+            aria-pressed={id === value}
+            onClick={() => {
+              onSelect(id);
+              if (closeOnSelect) {
+                setOpen(false);
+              }
+            }}
+          >
+            {labelOf(id)}
+          </Button>
+        ))}
+      </div>
+    </MenuPopover>
   );
 }
