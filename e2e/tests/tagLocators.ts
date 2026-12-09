@@ -15,3 +15,9 @@ import type { Locator, Page } from '@playwright/test';
 export function currentLabel(page: Page, path: string): Locator {
   return page.getByTitle(path, { exact: true });
 }
+
+/** A folder row in the tag navigation, by the visible text of its segment. Note rows carry
+ *  `data-sidebar="menu-button"` too, but on the <a> itself — `:not([href])` leaves them out. */
+export function folderRow(page: Page, segment: string): Locator {
+  return page.locator('[data-sidebar="menu-button"]:not([href])', { hasText: segment });
+}

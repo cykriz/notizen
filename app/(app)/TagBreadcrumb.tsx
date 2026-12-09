@@ -12,10 +12,11 @@ import {
 } from '@/lib/tagConstants';
 import { ancestorTagPaths, leafTagSegment, parentTagPath } from '@/lib/tagTree';
 import { cn } from '@/lib/utils';
-import { ChevronLeft, ChevronsLeft, CloudAlert, Trash2 } from 'lucide-react';
+import { ChevronsLeft, CloudAlert, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { DeleteTagFolderDialog } from './DeleteTagFolderDialog';
 import { SIDEBAR_BREADCRUMB_BUTTON } from './sidebarIconStyles';
+import { TagParentButton, type FolderDropTarget } from './TagParentButton';
 import { TagPathMenuRow } from './TagPathMenuRow';
 
 interface TagBreadcrumbProps {
@@ -26,6 +27,8 @@ interface TagBreadcrumbProps {
   isFailedSyncTag: boolean;
   onOpenFailedSync: () => void;
   onFolderDeleted: () => void;
+  // A note dropped on the back button moves one level up; absent = no drop target.
+  parentDrop?: FolderDropTarget;
   deleteOpen: boolean;
   setDeleteOpen: (open: boolean) => void;
 }
@@ -42,6 +45,7 @@ export function TagBreadcrumb({
   isFailedSyncTag,
   onOpenFailedSync,
   onFolderDeleted,
+  parentDrop,
   deleteOpen,
   setDeleteOpen,
 }: TagBreadcrumbProps) {
@@ -116,18 +120,14 @@ export function TagBreadcrumb({
             </PopoverContent>
           </Popover>
         )}
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className={iconButtonClass}
-          aria-label={parentLabel}
-          title={parentLabel}
-          onClick={() => {
+        <TagParentButton
+          parentPath={parentPath}
+          label={parentLabel}
+          onJump={() => {
             jumpTo(parentPath);
           }}
-        >
-          <ChevronLeft />
-        </Button>
+          drop={parentDrop}
+        />
       </div>
 
       {/* The full path is the tooltip, since the row itself no longer shows it. Text size

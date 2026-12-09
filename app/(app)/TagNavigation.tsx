@@ -15,8 +15,9 @@ import { cn } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { FailedSyncDialog } from './FailedSyncDialog';
 import { TagBreadcrumb } from './TagBreadcrumb';
+import type { FolderDropTarget } from './TagParentButton';
 import { TagFolderIcon } from './TagFolderIcon';
-import { SIDEBAR_LIST_ICON } from './sidebarIconStyles';
+import { DROP_TARGET_ACTIVE, SIDEBAR_LIST_ICON } from './sidebarIconStyles';
 import { useBatchTags } from './useBatchTags';
 
 interface TagNavigationProps {
@@ -76,13 +77,20 @@ export function TagNavigation({ notes, childNodes, apiTagScope, currentPath, set
     setDragOverPath(null);
     const multi = e.dataTransfer.getData(NOTE_IDS_DRAG_MIME);
     const ids = multi !== '' ? (JSON.parse(multi) as string[]) : [e.dataTransfer.getData(NOTE_DRAG_MIME)];
-    applyFolderTag(ids, currentPath, [target]);
+    // Root is no tag: a drop there only drops the source folder tag.
+    applyFolderTag(ids, currentPath, target === '' ? [] : [target]);
     if (multi !== '') {
       // Only leave selection mode after a real batch drop — dragging a single
       // unselected note in selection mode keeps the in-progress selection.
       exitSelection?.();
     }
   };
+
+  // The back button takes a note one level up. Not in sync-fehler: its notes carry no real
+  // folder tag to replace.
+  const parentDrop: FolderDropTarget | undefined = isFailedSyncTag
+    ? undefined
+    : { onDragOver: handleDragOverFolder, onDrop: handleDropOnFolder, dragOverPath };
 
   // Kept outside every conditional below. onEmptied resets the path AND the last
   // sync-fehler folder disappears in the same commit, so both the breadcrumb
@@ -130,6 +138,7 @@ export function TagNavigation({ notes, childNodes, apiTagScope, currentPath, set
               setFailedSyncOpen(true);
             }}
             onFolderDeleted={onFolderDeleted}
+            parentDrop={parentDrop}
             deleteOpen={deleteOpen}
             setDeleteOpen={setDeleteOpen}
           />
@@ -158,7 +167,7 @@ export function TagNavigation({ notes, childNodes, apiTagScope, currentPath, set
                     // Scope color on label and TagFolderIcon (its own text-primary loses to the
                     // descendant selector), and kept on hover.
                     'font-medium text-scope-tag hover:text-scope-tag [&_svg]:text-scope-tag': isScope,
-                    'bg-primary/10 ring-2 ring-inset ring-primary/60': dragOverPath === node.fullPath,
+                    [DROP_TARGET_ACTIVE]: dragOverPath === node.fullPath,
                   })}
                 >
                   <TagFolderIcon />
