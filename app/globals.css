@@ -94,34 +94,37 @@
   --sidebar-ring: oklch(0.708 0 0);
   --panel-shadow: oklch(0.92 0 0 / 90%);
   --input-dark-bg: transparent;
-  --quadrant-do: oklch(0.95 0.04 25);
-  --quadrant-do-foreground: oklch(0.45 0.18 25);
-  --quadrant-inbox: oklch(0.95 0.04 85);
-  --quadrant-inbox-foreground: oklch(0.45 0.14 85);
+  /* Columns use blue ("Eingang") vs orange ("Erledigen"): stays distinct under red-green colour blindness */
+  --quadrant-do: oklch(0.95 0.045 55);
+  --quadrant-do-foreground: oklch(0.5 0.15 50);
+  --quadrant-inbox: oklch(0.95 0.03 250);
+  --quadrant-inbox-foreground: oklch(0.45 0.13 255);
   --quadrant-done: oklch(0.96 0 0);
   --quadrant-done-foreground: oklch(0.5 0 0);
   /* The API key's scope folder in the tag navigator (where AI-written notes land) */
   --scope-tag: oklch(0.5 0.09 255);
   /* --card, --popover (also dialogs/sheets), --sidebar and --sidebar-accent carry this hue */
   --ambient-glow: oklch(0.8 0.14 60 / 16%);
-  --ambient-glow-accent: oklch(0.7 0.16 10 / 26%);
+  /* Loading orbit (ambient-glow.css): the app's blue accent hue (as --quadrant-inbox, --scope-tag),
+     a cool counterpoint to the warm surfaces; dark mode a lighter step of the same hue */
+  --ambient-glow-accent: oklch(0.32 0.06 250 / 22%);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0.012 210);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0.012 210);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
+  --background: oklch(0.12 0.003 60);
+  --foreground: oklch(0.95 0.003 70);
+  --card: oklch(0.165 0.004 60);
+  --card-foreground: oklch(0.95 0.003 70);
+  --popover: oklch(0.165 0.004 60);
+  --popover-foreground: oklch(0.95 0.003 70);
+  --primary: oklch(0.9 0.003 70);
   --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.225 0.004 60);
+  --secondary-foreground: oklch(0.95 0.003 70);
+  --muted: oklch(0.225 0.004 60);
+  --muted-foreground: oklch(0.7 0.003 70);
+  --accent: oklch(0.225 0.004 60);
+  --accent-foreground: oklch(0.95 0.003 70);
   --destructive: oklch(0.704 0.191 22.216);
   --success: oklch(0.765 0.177 163.223);
   --border: oklch(0.922 0 0 / 4%);
@@ -132,25 +135,25 @@
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0.012 210);
-  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar: oklch(0.165 0.004 60);
+  --sidebar-foreground: oklch(0.95 0.003 70);
   --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0.014 210);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.225 0.005 60);
+  --sidebar-accent-foreground: oklch(0.95 0.003 70);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
   --panel-shadow: oklch(0 0 0 / 100%);
   --input-dark-bg: oklch(1 0 0 / 4.5%);
-  --quadrant-do: oklch(0.23 0.04 20);
-  --quadrant-do-foreground: oklch(0.78 0.12 20);
-  --quadrant-inbox: oklch(0.24 0.04 80);
-  --quadrant-inbox-foreground: oklch(0.8 0.1 80);
-  --quadrant-done: oklch(0.21 0 0);
+  --quadrant-do: oklch(0.22 0.045 55);
+  --quadrant-do-foreground: oklch(0.8 0.12 60);
+  --quadrant-inbox: oklch(0.22 0.04 250);
+  --quadrant-inbox-foreground: oklch(0.8 0.08 250);
+  --quadrant-done: oklch(0.18 0.003 60);
   --quadrant-done-foreground: oklch(0.6 0 0);
   --scope-tag: oklch(0.76 0.07 255);
-  --ambient-glow: oklch(0.5 0.1 210 / 24%);
-  --ambient-glow-accent: oklch(0.55 0.1 280 / 11%);
+  --ambient-glow: oklch(0.5 0.05 60 / 14%);
+  --ambient-glow-accent: oklch(0.45 0.08 250 / 14%);
 }
 
 @utility shadow-panel {

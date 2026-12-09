@@ -70,8 +70,7 @@ export const TodoColumn = memo(function TodoColumn({
     setInputValue('');
     const quadrant = quadrantOf(meta.key);
     // Bottom of Eingang, right above this input, and it stays there.
-    void createTodo({ title: trimmed, quadrant, ...inboxRankFor(quadrant, allTodos) })
-      .catch(console.error);
+    void createTodo({ title: trimmed, quadrant, ...inboxRankFor(quadrant, allTodos) }).catch(console.error);
   };
 
   const handleEditClick = () => {
@@ -88,7 +87,7 @@ export const TodoColumn = memo(function TodoColumn({
 
   return (
     <Card
-      className={cn('flex flex-col min-h-0 overflow-hidden gap-0 py-0', {
+      className={cn('flex flex-col min-h-0 overflow-hidden gap-0 py-0 bg-card/50', {
         'ring-2 ring-primary/50': isDragTarget && !blocked,
         'ring-2 ring-destructive': isDragTarget && blocked,
       })}

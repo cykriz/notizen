@@ -1,6 +1,7 @@
-/* Ambient corner glow: a static radial tint from the bottom-left, plus a hidden loading
-   indicator that orbits a second colour around the same corner while a navigation is pending
-   or after a pulse such as a todo change (held for a minimum time by AmbientLoadingGlow).
+/* Ambient corner glow: a static radial tint from the bottom-left, plus a loading indicator
+   that rests faintly visible and orbits a second colour around the same corner while a
+   navigation is pending or after a pulse such as a todo change (held for a minimum time by
+   AmbientLoadingGlow).
    Both are overlays rather than backgrounds, because opaque app surfaces would hide the latter.
    Stacking: below portaled Radix layers; in-flow app elements must stay below this layer to be
    tinted. The desktop sidebar sits above it on purpose, so only the content area glows. */
@@ -20,10 +21,11 @@ body::after {
   }
 }
 
-/* A square centred on the bottom-left corner; rotating it carries two soft blobs around the
+/* A square centred on the bottom-left corner; rotating it carries four soft blobs around the
    corner. Radial gradients are soft by themselves, so no `filter: blur()` on this huge layer.
-   The orbit pauses as soon as loading ends, so the blobs freeze during the fade-out — accepted,
-   it keeps the idle layer static instead of spinning invisibly. */
+   The orbit pauses as soon as loading ends, so the blobs freeze where they are and fade back to
+   the faint idle opacity. Four blobs, 90° apart, because only the quarter above and right of the
+   corner is on screen: with two, half of all resting angles left none of them visible. */
 .ambient-loading-glow {
   position: fixed;
   left: -100vmax;
@@ -34,8 +36,10 @@ body::after {
   pointer-events: none;
   background:
     radial-gradient(circle 45vmax at 64% 36%, var(--ambient-glow-accent), transparent),
-    radial-gradient(circle 45vmax at 36% 64%, var(--ambient-glow-accent), transparent);
-  opacity: 0;
+    radial-gradient(circle 45vmax at 36% 64%, var(--ambient-glow-accent), transparent),
+    radial-gradient(circle 45vmax at 36% 36%, var(--ambient-glow-accent), transparent),
+    radial-gradient(circle 45vmax at 64% 64%, var(--ambient-glow-accent), transparent);
+  opacity: 0.5;
   transition: opacity 500ms ease;
   animation: ambient-orbit 4s linear infinite;
   animation-play-state: paused;
