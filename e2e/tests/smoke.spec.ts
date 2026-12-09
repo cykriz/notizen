@@ -21,11 +21,11 @@ test.describe('Smoke Tests', () => {
     expect(glow.zIndex).toBeLessThan(50);
   });
 
-  test('loading glow never intercepts input and stays hidden while idle', async ({ page }) => {
+  test('loading glow never intercepts input and rests faint while idle', async ({ page }) => {
     await page.goto('/notes');
     const loader = page.locator('.ambient-loading-glow');
     await expect(loader).toHaveCSS('pointer-events', 'none');
-    await expect(loader).toHaveCSS('opacity', '0');
+    await expect(loader).toHaveCSS('opacity', '0.5');
   });
 
   test('loading glow stays visible after a cached note navigation settles', async ({ page }) => {

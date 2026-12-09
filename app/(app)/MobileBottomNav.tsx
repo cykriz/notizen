@@ -86,7 +86,7 @@ export function MobileBottomNav() {
         onClick={() => {
           handleTap(notesTab.href, notesActive);
         }}
-        className="rounded-l-xl nav-cutout-right"
+        className="rounded-l-full nav-cutout-right"
       />
       {/* The only pointer-driven way into the palette: without a Mod key, Mod+P is unreachable.
           Sets `true` rather than toggling — with the dialog open its overlay covers this bar, so
@@ -111,7 +111,7 @@ export function MobileBottomNav() {
         onClick={() => {
           handleTap(todosTab.href, todosActive);
         }}
-        className="rounded-r-xl nav-cutout-left"
+        className="rounded-r-full nav-cutout-left"
       />
     </nav>
   );

@@ -9,7 +9,7 @@ import { useLoadingPulseTick, useNavigationLoadingPending } from './navigationLo
 const MIN_VISIBLE_MS = 1600;
 
 /**
- * Hidden loading indicator: a second colour orbits the corner glow while a navigation is
+ * Loading indicator, faintly visible while idle: a second colour orbits the corner glow while a navigation is
  * pending, and for one hold after each pulse (e.g. a todo change).
  */
 export function AmbientLoadingGlow() {
