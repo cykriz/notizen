@@ -43,6 +43,14 @@ describe('resolveSidebarPath', () => {
     expect(resolveSidebarPath('home', note(['work', 'home/garden']), false)).toBe('home/garden');
   });
 
+  test('follows a note moved one level up into the parent, not to its first tag', () => {
+    expect(resolveSidebarPath('work/clients', note(['hobby', 'work']), false)).toBe('work');
+  });
+
+  test('prefers the deepest ancestor tag', () => {
+    expect(resolveSidebarPath('a/b/c', note(['x', 'a', 'a/b']), false)).toBe('a/b');
+  });
+
   test('a sibling sharing a name prefix does not count as nearby', () => {
     expect(resolveSidebarPath('work', note(['hobby', 'workshop']), false)).toBe('hobby');
   });

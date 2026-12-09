@@ -34,3 +34,11 @@ export const SIDEBAR_BREADCRUMB_BUTTON = `${TOUCH_BOX} lg:size-6 ${SIDEBAR_LIST_
 
 /** A note row's "…" menu trigger: the footer's touch size, the row's 20px box from lg. */
 export const SIDEBAR_ROW_ACTION = `${TOUCH_BOX} lg:size-5 ${ICON_20_12}`;
+
+/** Highlight of the sidebar spot a dragged note lands in on release — shared by the folder rows
+ *  and the back button, so both drop targets look alike. */
+export const DROP_TARGET_ACTIVE = 'bg-primary/10 ring-2 ring-inset ring-primary/60';
+
+/** A drop target that does not look like one (the back button), marked while a note is dragged.
+ *  Never applied together with DROP_TARGET_ACTIVE. */
+export const DROP_TARGET_AVAILABLE = 'ring-1 ring-inset ring-primary/40';
