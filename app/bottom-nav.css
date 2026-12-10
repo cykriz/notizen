@@ -1,0 +1,61 @@
+/* MobileBottomNav's geometry, decided in one place: the search circle, the arc its two neighbours
+   curve around it, and the bar's distance from the screen edge. The call site reads these
+   variables (`size-(--nav-search)`, `h-(--nav-tab-h)`), and every derived value here computes from
+   them — a changed diameter or tab height must not leave a stale cut-out or gap behind.
+   Own file, imported unlayered like ambient-glow.css, because custom-components.css is at its cap. */
+.bottom-nav {
+  /* The row is as tall as the circle, so the circle stands above the shorter tabs. */
+  --nav-search: 4rem;
+  --nav-tab-h: 3.5rem;
+  /* How far the tabs run under the circle, and how much clear space is left around it. */
+  --nav-search-overlap: 0.5rem;
+  --nav-search-clearance: 0.5rem;
+
+  /* Display corner radius of current iPhones. Browsers expose no such value, so it is a constant. */
+  --screen-corner: 55px;
+  /* Distance from the tab ends to the screen edge. The env term is an on/off switch: without a
+     bottom safe area (desktop, Android, iPhone SE) it clamps to today's 0.5rem; with one, to the gap
+     that makes the tabs' round ends concentric with the display corners (outer − inner radius). */
+  --nav-edge: clamp(
+    0.5rem,
+    env(safe-area-inset-bottom) * 10000,
+    calc(var(--screen-corner) - var(--nav-tab-h) / 2)
+  );
+
+  /* Margins, not padding: padding would eat into the fixed height and squeeze the children.
+     Bottom: the tabs sit centred in the taller row, so their ends are already above its edge. With
+     an inset the bar reaches into the 34px home-indicator zone on purpose, clear of the visible
+     indicator itself — as iOS's own floating tab bars do; sitting above the zone breaks concentricity.
+     Sides: body padding already holds the landscape notch inset, so the margin only tops it up to
+     the concentric gap — where the notch is wider than that, clearing it wins. */
+  margin-bottom: max(0.5rem, calc(var(--nav-edge) - (var(--nav-search) - var(--nav-tab-h)) / 2));
+  margin-left: max(0.5rem, calc(var(--nav-edge) - env(safe-area-inset-left)));
+  margin-right: max(0.5rem, calc(var(--nav-edge) - env(safe-area-inset-right)));
+}
+
+/* A concave edge is impossible with border-radius, which only ever rounds outward.
+   `black` is an alpha stop, not a paint colour: a mask reads only alpha, so the colour rule does not
+   apply. A mask also clips whatever falls outside the box, so the tabs carry no shadow of their own;
+   the circle does. Radius stays at the call site — this file is unlayered and would outrank it. */
+.nav-cutout-left,
+.nav-cutout-right {
+  --cut-radius: calc(var(--nav-search) / 2 + var(--nav-search-clearance));
+  --cut-offset: calc(var(--nav-search) / 2 - var(--nav-search-overlap));
+  mask-repeat: no-repeat;
+}
+
+.nav-cutout-right {
+  mask-image: radial-gradient(
+    circle calc(var(--cut-radius) + 0.5rem) at calc(100% + var(--cut-offset)) 50%,
+    transparent calc(var(--cut-radius) - 0.04rem),
+    black calc(var(--cut-radius) + 0.04rem)
+  );
+}
+
+.nav-cutout-left {
+  mask-image: radial-gradient(
+    circle calc(var(--cut-radius) + 0.5rem) at calc(var(--cut-offset) * -1) 50%,
+    transparent calc(var(--cut-radius) - 0.04rem),
+    black calc(var(--cut-radius) + 0.04rem)
+  );
+}

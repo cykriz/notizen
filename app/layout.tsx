@@ -8,6 +8,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
+  // Without it iOS reports every env(safe-area-inset-*) as 0 — the bottom nav keys its gap on it.
+  viewportFit: 'cover',
 };
 
 export const metadata: Metadata = {

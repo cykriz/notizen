@@ -390,6 +390,28 @@ test.describe('Command palette', () => {
     await expect(nav).toBeVisible();
   });
 
+  // The no-inset branch of `.bottom-nav`'s edge gap: without a safe area (desktop, Android, the
+  // emulated phone here) the bar keeps its 8px gap. The inset branch is only visible on a device.
+  test('the bottom nav keeps its 8px edge gap without a safe area', async ({ page }) => {
+    await page.setViewportSize(PHONE_VIEWPORT);
+
+    // Polled: the app height (`--app-h`) follows the resize asynchronously, so the bar settles late.
+    await expect
+      .poll(async () => {
+        const box = await mainNav(page).boundingBox();
+        if (box === null) {
+          return null;
+        }
+
+        return {
+          left: box.x,
+          right: PHONE_VIEWPORT.width - (box.x + box.width),
+          bottom: PHONE_VIEWPORT.height - (box.y + box.height),
+        };
+      })
+      .toEqual({ left: 8, right: 8, bottom: 8 });
+  });
+
   // The other half of the same class: nothing about the mobile anchoring may reach the desktop.
   test('on the desktop the palette stays vertically centred', async ({ page }) => {
     await openPalette(page);
