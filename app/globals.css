@@ -3,6 +3,7 @@
 @import 'shadcn/tailwind.css';
 @import './custom-components.css';
 @import './ambient-glow.css';
+@import './bottom-nav.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -164,8 +165,10 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* viewport-fit=cover (app/layout.tsx) lets the page run under the landscape notch; this keeps
+     content clear of it. Fixed surfaces escape body padding and handle the inset themselves. */
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground px-[env(safe-area-inset-left)_env(safe-area-inset-right)];
   }
   /* Justify + hyphenate only rendered note content (editor preview + share
      view render into .wmde-markdown), not app-chrome paragraphs like popover

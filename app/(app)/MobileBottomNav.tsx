@@ -33,7 +33,7 @@ function NavTabButton({ tab, isActive, onClick, className }: NavTabButtonProps) 
       variant="ghost"
       aria-current={isActive ? 'page' : undefined}
       onClick={onClick}
-      className={cn('bg-sidebar h-14 flex-1 flex-col gap-0.5 text-xs', className, {
+      className={cn('bg-sidebar h-(--nav-tab-h) flex-1 flex-col gap-0.5 text-xs', className, {
         'text-primary': isActive,
         'text-muted-foreground': !isActive,
       })}
@@ -67,18 +67,16 @@ export function MobileBottomNav() {
   const todosActive = isTabActive(todosTab.href, pathname);
 
   return (
-    // Three surfaces, so the row is `h-16` while the tabs stay `h-14`: that difference is what lets
-    // the search circle stand above them instead of being flush. No `gap` — the circle overlaps the
-    // tabs and its clearance is cut out of them instead, see `.nav-cutout-*`.
-    //
-    // The safe-area inset is a margin, not padding: as padding it would eat into the fixed height
-    // and squeeze the children on devices that have one.
+    // Three surfaces, so the row is as tall as the search circle while the tabs are shorter: that
+    // difference is what lets the circle stand above them instead of being flush. No `gap` — the
+    // circle overlaps the tabs and its clearance is cut out of them instead, see `.nav-cutout-*`.
+    // The distance to the screen edge (concentric with the display corners) lives in `.bottom-nav`.
     //
     // lg, not md: this is the breakpoint below which the sidebar is a Sheet (`useIsMobile`), so
     // between 768px and 1023px the bar used to be gone while nothing had replaced it.
     <nav
       aria-label="Hauptnavigation"
-      className="bottom-nav mx-2 mb-[calc(0.5rem+env(safe-area-inset-bottom))] flex h-16 shrink-0 items-center lg:hidden z-10 in-data-keyboard-open:hidden"
+      className="bottom-nav flex h-(--nav-search) shrink-0 items-center lg:hidden z-10 in-data-keyboard-open:hidden"
     >
       <NavTabButton
         tab={notesTab}

@@ -26,8 +26,6 @@ Global classes for consistent visuals. Extract a class into this file **only onc
 | Class | Used on | Controls |
 |---|---|---|
 | `.card-base` | Card | `rounded-xl shadow-sm` — shared panel look (no border). MobileBottomNav dropped it: a mask clips a box-shadow away, so its tab surfaces set their radius directly |
-| `.nav-cutout-left`, `.nav-cutout-right` | MobileBottomNav tabs | `mask-image` arc that cuts the search circle's clearance out of a tab's inner edge. Single consumer, per the exception above: a concave edge is impossible with border-radius, and the geometry needs the comment next to it — inline it would be a 100-character arbitrary property twice. Radius deliberately stays at the call site (unlayered file) |
-| `.bottom-nav` | MobileBottomNav | CSS variables for the search-circle geometry (`--nav-search`, `--nav-search-overlap`, `--nav-search-clearance`) that `.nav-cutout-*` read |
 | `.sidebar-inner` | Desktop sidebar, mobile SheetContent | `flex h-full w-full flex-col p-2 gap-2` |
 | `.sidebar-panel` | Desktop sidebar, mobile SheetContent | `border-0 gap-2` |
 | `.note-section-padding` | Note section elements | `px-4 py-2` |
@@ -35,6 +33,15 @@ Global classes for consistent visuals. Extract a class into this file **only onc
 | `.sidebar-label` | NotesSidebarFooter selection count, TagBreadcrumb current folder | `min-w-0 flex-1 truncate px-1` — non-clickable row text; **layout only**, text size and colour stay at the call site (this file is unlayered, so a size or colour baked in here could not be overridden) |
 | `.todo-description` | TodoDescriptionField (single consumer) | Scopes the embedded `MarkdownEditor` to the dialog: tighter `--md-editor-padding-*`, transparent preview and mobile toolbar so `bg-popover` shows through. Per the exception above: it overrides unlayered `[data-color-mode]` rules, which a layered utility cannot |
 | `.menu-row` | NoteActionsMenu, NoteRowMenu, NoteFontSizeMenu, TagBreadcrumb path menu (`TagPathMenuRow`) | `w-full justify-start gap-2 font-normal h-11 md:h-9` — Button that reads as a menu entry; owns the finger-vs-mouse height so the menus cannot drift apart |
+
+### Bottom nav (`app/bottom-nav.css`)
+
+Own file because the bar's whole geometry (circle, cut-out arcs, edge gap) belongs next to one comment, and `custom-components.css` is over the line limit. Imported unlayered like `ambient-glow.css`.
+
+| Class | Used on | Controls |
+|---|---|---|
+| `.bottom-nav` | MobileBottomNav | Geometry variables — `--nav-search` (circle and row height), `--nav-tab-h`, `--nav-search-overlap`, `--nav-search-clearance` — and the edge gap: `--screen-corner` (55px, no browser API) and `--nav-edge`, which switches on `env(safe-area-inset-bottom)` from 8px to the gap concentric with the display corners; it sets the bar's margins. Needs `viewportFit: 'cover'` (`app/layout.tsx`) |
+| `.nav-cutout-left`, `.nav-cutout-right` | MobileBottomNav tabs | `mask-image` arc that cuts the search circle's clearance out of a tab's inner edge. Single consumer, per the exception above: a concave edge is impossible with border-radius, and the geometry needs the comment next to it — inline it would be a 100-character arbitrary property twice. Radius deliberately stays at the call site (unlayered file) |
 
 ### Ambient glow (`app/ambient-glow.css`)
 
