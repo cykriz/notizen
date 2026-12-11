@@ -3,9 +3,8 @@ name: review-changes
 description: >-
   Reviews all uncommitted changes (untracked, unstaged, staged) blind for duplication,
   unnecessary complexity, correctness, Next.js missteps, performance and adherence to conventions.
-  Use this agent after EVERY code change to a file in this repo (app/, components/,
-  hooks/, lib/, worker/, e2e/, scripts/, root configs, .claude/ …) before finishing the task
-  — and when /review is called. Read-only, returns the findings only.
+  Use this agent when the commit-review message asks for it (CLAUDE.md § "Code Review
+  (automatic)") — then with the tree range it gives — and when /review is called. Read-only, returns the findings only.
 tools: Bash, Read, Grep, Glob
 effort: medium
 color: red
@@ -79,6 +78,11 @@ inventory of the responsible reference, that is a finding (`checks.md` § "Skill
 3. `git diff HEAD -- <path>` **targeted** per file, never wholesale over everything.
 4. Untracked files via `Read`.
 5. `git show HEAD:<path>` only if you really need the previous version.
+
+**Tree range.** If the prompt names two trees ("from tree `<B>` to tree `<W>`"), your scope is exactly
+that diff and nothing else: survey with `git diff <B> <W> --stat -- <paths>`, read per file with
+`git diff <B> <W> -- <path>`, read a new file with `git show <W>:<path>`, and its previous version
+with `git show <B>:<path>`. Steps 2–5 then use `<B>`/`<W>` instead of `HEAD` and the working tree.
 
 ## 5. Scope discipline
 

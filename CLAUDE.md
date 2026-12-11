@@ -29,15 +29,24 @@ Agent limits: `review-changes` (read-only Bash) and `plan-alternatives` (no read
 
 ## Code Review (automatic)
 
-**Trigger:** after any change to a file in this repo — tracked or untracked — and **before** finishing
-the task, run subagent `review-changes`. How to call it, and the fallback when it does not resolve,
-live in `.claude/commands/review.md`; they are not repeated here. **Never review the changes
-yourself** — the check rules live in `.claude/review/` (`checks.md`, `duplication-probes.md`) and
-belong in the subagent's context, not this one.
+**Trigger: the user's commit, nothing else.** Never start a review on your own initiative — not
+after implementing, not for tweaks. When `git commit` finds changes no review has seen, the
+pre-commit hook wakes this session with a "Commit review" message (`scripts/review-stamp.ts`, `Stop`
+hooks in `.claude/settings.json`) and the commit waits. Then, in that turn:
 
-**Exactly one run per task, not per file edit.** A second run only if changes appeared since the
-review that did *not* come out of it — otherwise every fix is another trigger and the chain never
-terminates.
+1. Run subagent `review-changes` with exactly the prompt the message gives — a tree range covering only
+   what is new since the last review, so nothing is reviewed twice. How to call it, and the fallback
+   when it does not resolve, live in `.claude/commands/review.md` (it also serves a manual `/review`).
+2. Triage (below), weighing what this chat decided on purpose. Fix confirmed findings in the working
+   tree; never stage or commit — the hook stages fixes in files the user staged whole.
+3. End the reply with one status line: `REVIEW: clean`, `REVIEW: fixed`, or `REVIEW: open <n>` for
+   findings only the user can decide (those block the commit). Until that line comes the commit
+   keeps waiting — a turn without it (e.g. while the subagent runs) changes nothing; after 15 minutes
+   the hook gives up and blocks.
+
+Fixes from a review are stamped with it and never reviewed again — that is what ends the chain.
+**Never review the changes yourself** — the check rules live in `.claude/review/` (`checks.md`,
+`duplication-probes.md`) and belong in the subagent's context, not this one.
 
 **Triage:** verify each finding instead of adopting it. The reviewer marks confidence as
 `[proven|conjecture]` (not `certain/likely/guess`) and anchors findings as `<File › Symbol>` rather
