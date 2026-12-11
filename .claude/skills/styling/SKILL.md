@@ -5,7 +5,7 @@ description: Design token system, color tokens, shared CSS classes, and componen
 
 ## Color Tokens
 
-All defined as CSS variables in `app/globals.css` (`:root` for light, `.dark` for dark), registered via `@theme inline`.
+All defined as CSS variables in `app/globals.css` (`:root` for light, `.dark` for dark). A token used as a Tailwind utility is registered via `@theme inline`; one read only via `var()` in CSS is not (the **Other** group).
 
 **Core:** background, foreground, card, card-foreground, popover, popover-foreground, primary, primary-foreground, secondary, secondary-foreground, muted, muted-foreground, accent, accent-foreground, destructive, success (confirmation check marks), border, input, ring
 
@@ -17,7 +17,7 @@ All defined as CSS variables in `app/globals.css` (`:root` for light, `.dark` fo
 
 **Sidebar:** sidebar, sidebar-foreground, sidebar-primary, sidebar-primary-foreground, sidebar-accent, sidebar-accent-foreground, sidebar-border, sidebar-ring
 
-**Other:** panel-shadow, input-dark-bg, ambient-glow, ambient-glow-accent
+**Other:** panel-shadow, input-dark-bg, ambient-glow, ambient-orbit-1…4 (CSS-only, not in `@theme`)
 
 ## Shared CSS Classes (`app/custom-components.css`)
 
@@ -45,12 +45,12 @@ Own file because the bar's whole geometry (circle, cut-out arcs, edge gap) belon
 
 ### Ambient glow (`app/ambient-glow.css`)
 
-Own file because keyframes plus stacked multi-gradients do not fit inline, and `custom-components.css` is already over the line limit.
+Own file because keyframes plus a conic gradient with a mask do not fit inline, and `custom-components.css` is already over the line limit.
 
 | Selector | Used on | Controls |
 |---|---|---|
 | `body::after` | every page | static radial `--ambient-glow` from the bottom-left corner |
-| `.ambient-loading-glow`, `.is-active` | AmbientLoadingGlow (single consumer) | four `--ambient-glow-accent` blobs, 90° apart, orbiting the corner while a navigation is pending or after a loading pulse such as a todo change (plus a minimum hold, see AmbientLoadingGlow) |
+| `.ambient-loading-glow`, `.is-active` | AmbientLoadingGlow (single consumer) | one masked conic gradient cycling `--ambient-orbit-1`…`4`, rotating around the corner while a navigation is pending or after a loading pulse such as a todo change (plus a minimum hold, see AmbientLoadingGlow) |
 
 Stacking: both overlays at `z-index: 40`, `pointer-events: none`; the desktop sidebar (`z-45`) sits above, portaled Radix layers (`z-50`) above that. In-flow elements below 40 get tinted.
 

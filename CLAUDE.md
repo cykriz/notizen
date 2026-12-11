@@ -90,7 +90,7 @@ without trace.
 - `cn()` with object syntax only: `cn("base", { "bg-accent": isActive })` — never ternaries or `&&`
 - Shared visual classes go in `app/custom-components.css`, not per-component (exception: see `styling` skill)
 - Use shadcn/ui from `components/ui/` — never raw HTML when a shadcn equivalent exists
-- To add a color: define in `:root` + `.dark` in `globals.css`, register in `@theme inline`
+- To add a color: define in `:root` + `.dark` in `globals.css`, register in `@theme inline` (exception: see `styling` skill)
 
 ## Approved Packages
 

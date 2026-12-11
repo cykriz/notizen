@@ -6,10 +6,11 @@ import { useLoadingPulseTick, useNavigationLoadingPending } from './navigationLo
 
 // Cached note navigations settle in a few milliseconds — far shorter than the fade-in — so
 // every pending start holds the glow for at least this long, or it would never show.
+// The orbit duration in ambient-glow.css is tuned against this value; change them together.
 const MIN_VISIBLE_MS = 1600;
 
 /**
- * Loading indicator, faintly visible while idle: a second colour orbits the corner glow while a navigation is
+ * Loading indicator, faintly visible while idle: four colours orbit the corner glow while a navigation is
  * pending, and for one hold after each pulse (e.g. a todo change).
  */
 export function AmbientLoadingGlow() {
