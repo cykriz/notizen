@@ -439,7 +439,9 @@ All errors return:
 Heads-up if you clone this repo and open it in [Claude Code](https://claude.com/claude-code):
 **`.claude/settings.json` registers a hook that runs code from this repo.** It is a
 `PreToolUse` hook on `ExitPlanMode` that executes `scripts/plan-review-gate.ts` — the
-mechanism behind the plan-review workflow described in `CLAUDE.md`.
+mechanism behind the plan-review workflow described in `CLAUDE.md`. It also registers two `Stop`
+hooks for the commit review (below): `scripts/review-stamp.ts finalize` and, in the background,
+`scripts/review-stamp.ts listen`, which waits for a commit and then wakes the idle session.
 
 What the script does: it denies `ExitPlanMode` until a blind alternatives search
 (`plan-alternatives` subagent, which may use Bash, write into its scratchpad and fetch web pages)
@@ -460,8 +462,14 @@ documentation and executes nothing.
 
 **`bun install` also activates the repo's git hooks.** Its `prepare` script sets
 `core.hooksPath` to `scripts/hooks/`, so every `git commit` runs `scripts/hooks/pre-commit` (language
-check, lint, typecheck, unit tests) and `scripts/hooks/commit-msg` (English commit messages). This
-local setting overrides a global `core.hooksPath` in this repo. Every `git push` runs
+check, lint, typecheck, unit tests, then a code review) and `scripts/hooks/commit-msg` (English commit
+messages). The code review only runs when the working tree holds changes no review has seen (the
+reviewed tree is kept in the ref `refs/review/stamp`): the commit then waits while the open Claude
+Code session reviews just those changes, fixes confirmed findings and stages fixes in files you
+staged whole — this sends the changes to the model and costs tokens. Without an open session the
+commit is blocked until one has reviewed. To drop the review, delete that block from
+`scripts/hooks/pre-commit` and the `Stop` hooks from `.claude/settings.json`.
+This local setting overrides a global `core.hooksPath` in this repo. Every `git push` runs
 `scripts/hooks/pre-push`, which checks every pushed commit — added lines and message — for personal data
 (`scripts/check-privacy.ts --range`: e-mail, home path, private IPv4, token shapes, and the identifiers in your gitignored `.privacy-denylist`),
 which also catches commits made with `git commit --no-verify`; output names place and kind, never the value.
