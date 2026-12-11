@@ -107,11 +107,12 @@
   /* --card, --popover (also dialogs/sheets), --sidebar and --sidebar-accent carry this hue */
   --ambient-glow: oklch(0.8 0.14 60 / 16%);
   /* Loading orbit (ambient-glow.css): four hues that flow into each other in one conic gradient,
-     colourful but kept subtle */
-  --ambient-orbit-1: oklch(0.65 0.15 255 / 10%);
-  --ambient-orbit-2: oklch(0.6 0.17 295 / 10%);
-  --ambient-orbit-3: oklch(0.82 0.14 95 / 10%);
-  --ambient-orbit-4: oklch(0.72 0.14 160 / 10%);
+     colourful but kept subtle. The alpha is above the resting look, scaled back by the layer's
+     opacity (ambient-glow.css), so the mobile note-loading state can go up to full strength */
+  --ambient-orbit-1: oklch(0.65 0.15 255 / 25%);
+  --ambient-orbit-2: oklch(0.6 0.17 295 / 25%);
+  --ambient-orbit-3: oklch(0.82 0.14 95 / 25%);
+  --ambient-orbit-4: oklch(0.72 0.14 160 / 25%);
 }
 
 .dark {
@@ -157,10 +158,10 @@
   --quadrant-done-foreground: oklch(0.6 0 0);
   --scope-tag: oklch(0.76 0.07 255);
   --ambient-glow: oklch(0.5 0.05 60 / 14%);
-  --ambient-orbit-1: oklch(0.62 0.14 255 / 9%);
-  --ambient-orbit-2: oklch(0.6 0.16 295 / 9%);
-  --ambient-orbit-3: oklch(0.78 0.13 95 / 9%);
-  --ambient-orbit-4: oklch(0.7 0.13 160 / 9%);
+  --ambient-orbit-1: oklch(0.62 0.14 255 / 22.5%);
+  --ambient-orbit-2: oklch(0.6 0.16 295 / 22.5%);
+  --ambient-orbit-3: oklch(0.78 0.13 95 / 22.5%);
+  --ambient-orbit-4: oklch(0.7 0.13 160 / 22.5%);
 }
 
 @utility shadow-panel {
