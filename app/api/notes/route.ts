@@ -5,6 +5,7 @@ import { route } from '@/lib/apiRoute';
 import { CreateNoteSchema } from '@/lib/apiSchemas';
 import { filterNotesForCtx, scopeNoteInput } from '@/lib/apiScope';
 import { ApiNoteSchema, ApiNoteSummarySchema } from '@/lib/entitySchemas';
+import { resolveWikiLinksForSession } from '@/lib/noteWikiLinksApi';
 
 export const GET = route({
   access: 'key',
@@ -18,7 +19,7 @@ export const POST = route({
   body: CreateNoteSchema,
   responses: { 201: ApiNoteSchema },
 }, async ({ session, body, reply }) => {
-  const note = await createNote(scopeNoteInput(session, body, { isCreate: true }), session.root);
+  const note = await createNote(scopeNoteInput(session, await resolveWikiLinksForSession(session, body), { isCreate: true }), session.root);
   revalidatePath('/notes');
   return reply(201, note);
 });

@@ -9,6 +9,7 @@ import { ExpectedVersionHeaders, IdParams, liveNoteScope, NoteReadQuerySchema, U
 import { scopeNoteInput } from '@/lib/apiScope';
 import { ApiNoteExcerptSchema, ApiNoteSchema, ErrorSchema, NoteConflictSchema, SuccessSchema } from '@/lib/entitySchemas';
 import { noteExcerpt } from '@/lib/noteSection';
+import { resolveWikiLinksForSession } from '@/lib/noteWikiLinksApi';
 
 // liveNoteScope: for an API-key request route() checks the tag scope before the body
 // is read or the handler runs (lib/apiSession.ts) — before findConflict, too.
@@ -57,7 +58,7 @@ export const PUT = route({
     return reply(409, { error: 'conflict', serverVersion: conflict });
   }
 
-  const note = await updateNote(params.id, scopeNoteInput(session, body, { isCreate: false }), root);
+  const note = await updateNote(params.id, scopeNoteInput(session, await resolveWikiLinksForSession(session, body), { isCreate: false }), root);
   revalidatePath('/notes');
   revalidatePath(`/notes/${params.id}`);
   return reply(200, note);

@@ -12,14 +12,14 @@ import { normalizeTagPath } from './tagTree';
 
 export const CreateNoteSchema = z.object({
   title: z.string().min(1).describe('Note title'),
-  content: z.string().describe('Markdown body'),
+  content: z.string().describe('Markdown body. Internal links: `[label](/notes/<id>)`; `[[Title]]` is converted when the title is unique among visible notes'),
   tags: z.array(z.string()).optional().describe('Hierarchical, slash-separated tags, e.g. "corpus/projects/x"'),
   id: z.uuid().optional().describe('Client-chosen id for idempotent replay (rejected with an API key)'),
 });
 
 export const UpdateNoteSchema = z.object({
   title: z.string().min(1).optional(),
-  content: z.string().optional().describe('Full Markdown body; replaces the current one'),
+  content: z.string().optional().describe('Full Markdown body; replaces the current one; links as on create'),
   tags: z.array(z.string()).optional().describe('Replaces the current tag list'),
   pinned: z.boolean().optional(),
 });

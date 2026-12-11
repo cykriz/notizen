@@ -5,9 +5,9 @@ Reference of the `architecture` skill. Loaded for changes to `app/api/**`, `app/
 ## API Routes
 
 ```
-app/api/notes/route.ts              → GET, POST
+app/api/notes/route.ts              → GET, POST (key writes resolve `[[Title]]` — lib/noteWikiLinksApi.ts)
 app/api/notes/search/route.ts       → GET (?q=&tag=&limit= — full-text, short hits; without q: list mode, up to `limit` notes under tag; lib/noteSearch.ts)
-app/api/notes/[id]/route.ts         → GET (?head=&section= — part of the body as `excerpt`, no `content`; unknown section 400; lib/noteSection.ts), PUT, DELETE
+app/api/notes/[id]/route.ts         → GET (?head=&section= — part of the body as `excerpt`, no `content`; unknown section 400; lib/noteSection.ts), PUT (key writes resolve `[[Title]]`), DELETE
 app/api/notes/[id]/attachments/     → GET, POST
 app/api/notes/[id]/attachments/[attId]/ → DELETE
 app/api/notes/[id]/attachments/[attId]/download/ → GET
@@ -54,6 +54,7 @@ Every route method is declared through `route()` (`lib/apiRoute.ts`, `rawRoute()
 - `lib/openapiDedupe.ts` — `dedupe()` turns the inline document into the served one: subtrees deep-equal to a shared entity schema become `$ref`s to `components.schemas`, response objects used twice or more move to `components.responses` (`R<status>_<n>`); `resolve()` inverts it, and `openapiDedupe.test.ts` requires `resolve(served) == inline`
 - `lib/apiEtag.ts` — conditional GET: a contract whose `headers` declare `If-None-Match` (`EtagHeaders`, `lib/apiSchemas.ts`) gets an `ETag` (`"v<API_VERSION>-<sha256 of the bytes sent>"`) on every 200 and a body-less 304 on a match — applied in `attach()` for `route()` and `rawRoute()` alike, and documented by `operationDoc` on the same predicate `hasEtag()`. Used by `/api/openapi.json` and `/api/help`. Tests: `lib/apiEtag.test.ts`, `lib/apiRoute.test.ts`
 - `lib/openapiCompact.ts` — `renderCompact()` renders the served document as text for `GET /api/help`: header (`info`), one line per operation (`METHOD path | summary | params | body fields | statuses`) plus its description, shared schemas once; `openapiCompact.test.ts` checks per operation block that every parameter, status code and description of the full spec is in it
+- `lib/noteWikiLinks.ts` — `noteLinkMarkdown` (the one internal-link template, shared with the picker) and `resolveWikiLinks` (`[[Title]]`/`[[Title|label]]` → `[label](/notes/<id>)` when the title, trimmed and case-insensitive, names exactly one passed note; code/HTML/task markers skipped via the Lezer markdown parse). `lib/noteWikiLinksApi.ts` — `resolveWikiLinksForSession`: key writes only, against the key's scoped `listNotes`. Tests: `lib/noteWikiLinks.test.ts`
 - `lib/noteSection.ts` — `noteSection`/`noteExcerpt` for `GET /api/notes/{id}?section=&head=`, on top of `extractHeadings` (`lib/noteHeadings.ts`, the fence-aware heading scan shared with the outline). Tests: `lib/noteSection.test.ts`
 - `lib/noteSearch.ts` (+ `noteSearchConstants.ts`) — `searchNotes`, exact substring search with snippet, and `listNotesUnderTag`, the list mode without a query (newest first, snippet = body start); deliberately separate from the palette's fuzzy `rankByQuery`
 
