@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useMemo, type RefObject } from 'react';
 import { keymap, type EditorView } from '@codemirror/view';
 import type { Extension } from '@codemirror/state';
 import type { NoteSummary } from '@/lib/types';
+import { noteLinkMarkdown } from '@/lib/noteWikiLinks';
 
 interface UseNoteLinkPickerOptions {
   viewRef: RefObject<EditorView | null>;
@@ -51,7 +52,7 @@ export function useNoteLinkPicker({ viewRef, notes }: UseNoteLinkPickerOptions) 
         return;
       }
 
-      const link = `[${note.title}](/notes/${note.id})`;
+      const link = noteLinkMarkdown(note);
       const pos = cursorPosRef.current;
       view.dispatch({
         changes: { from: pos, insert: link },

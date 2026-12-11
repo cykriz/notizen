@@ -183,6 +183,22 @@ test.describe('API key', () => {
     expect(((await res.json()) as Note).tags).toEqual([tag('x'), 'privat', tag('neu')]);
   });
 
+  test('key writes resolve [[Title]] against notes in scope only', async ({ request }) => {
+    // Unique per run: a CI retry reuses the notes root, and a second target would make the title ambiguous.
+    const run = String(Date.now());
+    const title = `Wiki Target ${run}: A / B (C)`;
+    const target = await createWithCookie(request, title, [tag('wiki')]);
+    await createWithCookie(request, `Wiki Hidden ${run}`, ['private/wiki']);
+    const content = `see [[${title.toLowerCase()}]] and [[Wiki Hidden ${run}]]`;
+    const created = await keyApi.post('/api/notes', { data: { title: `Wiki Source ${run}`, content } });
+    expect(created.status()).toBe(201);
+    const note = (await created.json()) as Note;
+    expect(note.content).toBe(`see [${title}](/notes/${target.id}) and [[Wiki Hidden ${run}]]`);
+
+    const updated = await keyApi.put(`/api/notes/${note.id}`, { data: { content: `[[${title}|t]]` } });
+    expect(((await updated.json()) as Note).content).toBe(`[t](/notes/${target.id})`);
+  });
+
   test('search limit is capped', async ({ request }) => {
     const token = `limittoken${String(Date.now())}`;
     await Promise.all(Array.from({ length: 52 }, (_, i) => createWithCookie(request, `L${String(i)} ${token}`, [tag('l')])));
