@@ -106,9 +106,12 @@
   --scope-tag: oklch(0.5 0.09 255);
   /* --card, --popover (also dialogs/sheets), --sidebar and --sidebar-accent carry this hue */
   --ambient-glow: oklch(0.8 0.14 60 / 16%);
-  /* Loading orbit (ambient-glow.css): the app's blue accent hue (as --quadrant-inbox, --scope-tag),
-     a cool counterpoint to the warm surfaces; dark mode a lighter step of the same hue */
-  --ambient-glow-accent: oklch(0.32 0.06 250 / 22%);
+  /* Loading orbit (ambient-glow.css): four hues that flow into each other in one conic gradient,
+     colourful but kept subtle */
+  --ambient-orbit-1: oklch(0.65 0.15 255 / 10%);
+  --ambient-orbit-2: oklch(0.6 0.17 295 / 10%);
+  --ambient-orbit-3: oklch(0.82 0.14 95 / 10%);
+  --ambient-orbit-4: oklch(0.72 0.14 160 / 10%);
 }
 
 .dark {
@@ -154,7 +157,10 @@
   --quadrant-done-foreground: oklch(0.6 0 0);
   --scope-tag: oklch(0.76 0.07 255);
   --ambient-glow: oklch(0.5 0.05 60 / 14%);
-  --ambient-glow-accent: oklch(0.45 0.08 250 / 14%);
+  --ambient-orbit-1: oklch(0.62 0.14 255 / 9%);
+  --ambient-orbit-2: oklch(0.6 0.16 295 / 9%);
+  --ambient-orbit-3: oklch(0.78 0.13 95 / 9%);
+  --ambient-orbit-4: oklch(0.7 0.13 160 / 9%);
 }
 
 @utility shadow-panel {
