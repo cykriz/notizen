@@ -50,7 +50,7 @@ Own file because keyframes plus a conic gradient with a mask do not fit inline, 
 | Selector | Used on | Controls |
 |---|---|---|
 | `body::after` | every page | static radial `--ambient-glow` from the bottom-left corner |
-| `.ambient-loading-glow`, `.is-active` | AmbientLoadingGlow (single consumer) | one masked conic gradient cycling `--ambient-orbit-1`…`4`, rotating around the corner while a navigation is pending or after a loading pulse such as a todo change (plus a minimum hold, see AmbientLoadingGlow) |
+| `.ambient-loading-glow`, `.is-active`, `.is-loading` | AmbientLoadingGlow (single consumer) | one masked conic gradient cycling `--ambient-orbit-1`…`4`, rotating around the corner while a navigation is pending or after a loading pulse such as a todo change (plus a minimum hold, see AmbientLoadingGlow). The tokens carry more alpha than the resting look and the layer's opacity scales it back (desktop idle 0.2, active 0.28). Below `lg` the square is sized by `vmin` instead of `vmax` (on a tall phone `vmax` would push the band to mid-screen) with its own opacities (idle 0.25, `.is-todos` idle 0.1 on the todo board, pulse 0.15), and `.is-loading` (navigations only, never a pulse) uses the headroom: opacity 0.35 and `scale: 1.35`, with 1 s ease-in-out transitions; `.is-settling` keeps the orbit turning while it fades back (`SETTLE_MS`) |
 
 Stacking: both overlays at `z-index: 40`, `pointer-events: none`; the desktop sidebar (`z-45`) sits above, portaled Radix layers (`z-50`) above that. In-flow elements below 40 get tinted.
 
