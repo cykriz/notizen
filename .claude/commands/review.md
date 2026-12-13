@@ -11,7 +11,7 @@ main context, in the subagent.
    > Review all uncommitted changes (untracked, unstaged, staged) in this repo.
 
    Nothing beyond that — no context, no intent, no summary. The agent judges blind. **Exception:** a
-   commit-review message gives its own tree-range prompt — then that prompt replaces this one, here
+   review message (commit or post-implementation) gives its own tree-range prompt — then that prompt replaces this one, here
    and in the fallback, so nothing already reviewed is reviewed again.
 
 2. **Fallback**, and only then: the call fails with an unknown `subagent_type`. The

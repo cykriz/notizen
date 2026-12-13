@@ -23,6 +23,7 @@ export const FILES = {
   now: 'review-now', // pre-commit → listener: review the working tree now
   pending: 'review-pending', // listener → finalize: the review this turn has to finish
   result: 'review-result', // finalize → pre-commit: pass or block
+  firstDone: 'review-first-done', // finalize: HEAD at which the post-implementation review ran
 } as const;
 
 /**
@@ -65,12 +66,6 @@ const lines = (text: string) => text.split('\n').filter(Boolean);
 /** Paths that differ between two trees. */
 export const changedPaths = (from: string, to: string) => lines(git(['diff', '--name-only', from, to]));
 
-/** Tracked paths whose working-tree content differs from the index. */
-export const unstagedPaths = () => lines(git(['diff', '--name-only']));
-
-/** Untracked, not ignored paths. */
-export const untrackedPaths = () => lines(git(['ls-files', '--others', '--exclude-standard']));
-
 /** Status line the woken session ends its review turn with (CLAUDE.md § "Code Review (automatic)"). */
 export type ReviewStatus = { kind: 'clean' | 'fixed' } | { kind: 'open'; count: number };
 
@@ -101,4 +96,27 @@ export function listenerAlive(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Paths changed since the last review, minus those a pull or checkout brought in. */
+export function unreviewedPaths(base: string, tree: string): string[] {
+  const own = new Set(changedPaths(git(['rev-parse', 'HEAD^{tree}']), tree));
+  return changedPaths(base, tree).filter((p) => own.has(p));
+}
+
+export const headCommit = (): string | null => {
+  try {
+    return git(['rev-parse', 'HEAD']);
+  } catch {
+    return null; // no commit yet
+  }
+};
+
+export function wakeMessage(base: string, tree: string, paths: string[], reason: string): string {
+  return [
+    `${reason} (CLAUDE.md § "Code Review (automatic)").`,
+    `1. Agent \`review-changes\`, prompt exactly: Review the changes from tree ${base} to tree ${tree}: \`git diff ${base} ${tree} -- ${paths.join(' ')}\``,
+    '2. Triage every finding against the code and this chat\'s decisions; fix the confirmed ones in the working tree. Do not stage or commit.',
+    '3. End the reply with exactly one line: `REVIEW: clean`, `REVIEW: fixed`, or `REVIEW: open <n>` (findings only the user can decide).',
+  ].join('\n');
 }

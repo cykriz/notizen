@@ -60,7 +60,7 @@ describe('commit review handshake', () => {
     return { gateCode: await gate.exited, wake };
   }
 
-  test('reviews unreviewed changes once, stages fixes, then passes without a second review', async () => {
+  test('reviews unreviewed changes once, leaves fixes unstaged, then passes without a second review', async () => {
     const r = repo();
     try {
       r.file('a.ts', 'two\n');
@@ -70,8 +70,9 @@ describe('commit review handshake', () => {
       });
       expect(wake).toContain('Review the changes from tree');
       expect(wake).toContain('-- a.ts');
-      expect(gateCode).toBe(10); // the fix was staged into the commit
-      expect(r.run(['git', 'diff', '--name-only']).out).toBe(''); // nothing left unstaged
+      expect(gateCode).toBe(0);
+      expect(r.run(['git', 'diff', '--name-only']).out).toBe('a.ts\n'); // the fix stays unstaged, out of the commit
+      expect(r.run(['git', 'diff', '--cached', '--name-only']).out).toBe('a.ts\n'); // the commit keeps what was staged
       expect(r.run(['bun', script, 'gate']).code).toBe(0); // reviewed: no second review
     } finally {
       rmSync(r.dir, { recursive: true });
@@ -87,6 +88,47 @@ describe('commit review handshake', () => {
       expect(r.run(['bun', script, 'gate']).code).toBe(0); // reviewed once: the retry needs no second review
     } finally {
       rmSync(r.dir, { recursive: true });
+    }
+  }, 20_000);
+});
+
+describe('post-implementation review', () => {
+  test('runs once after the first change, not for tweaks, again after a commit', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'review-first-test-'));
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't',
+      GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't' };
+    const run = (cmd: string[], stdin?: string) => {
+      const result = Bun.spawnSync(cmd, { cwd: dir, env, stdin: stdin === undefined ? 'ignore' : Buffer.from(stdin),
+        stderr: 'pipe' });
+      return { code: result.exitCode, err: result.stderr.toString() };
+    };
+    const stop = (message = '') => run(['bun', script, 'finalize'], JSON.stringify({ last_assistant_message: message }));
+    const file = (text: string) => {
+      writeFileSync(path.join(dir, 'a.ts'), text);
+    };
+    try {
+      file('one\n');
+      run(['git', 'init', '-q']);
+      run(['git', 'add', '.']);
+      run(['git', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'base']);
+
+      expect(stop().code).toBe(0); // nothing changed: no review
+      file('two\n');
+      const first = stop();
+      expect(first.code).toBe(2); // first implementation: review now
+      expect(first.err).toContain('Review the changes from tree');
+      expect(stop().code).toBe(0); // the woken turn is still running: no second request
+      expect(stop('Done.\nREVIEW: clean').code).toBe(0);
+
+      file('three\n');
+      expect(stop().code).toBe(0); // a tweak after the review waits for the commit review
+
+      run(['git', 'add', '.']);
+      run(['git', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'next']);
+      file('four\n');
+      expect(stop().code).toBe(2); // new HEAD: the next implementation is reviewed again
+    } finally {
+      rmSync(dir, { recursive: true });
     }
   }, 20_000);
 });
