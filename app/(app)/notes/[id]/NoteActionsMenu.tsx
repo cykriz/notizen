@@ -8,12 +8,15 @@ import { Progress } from '@/components/ui/progress';
 import { ReadAloudPanel } from '@/components/ReadAloudPanel';
 import { READ_ALOUD_START_LABEL } from '@/lib/ttsConstants';
 import type { Attachment } from '@/lib/fsNotes';
+import { COPY_KEY_NOTE_MD, COPY_KEY_NOTE_TITLE, COPY_MARKDOWN_LABEL, COPY_TITLE_LABEL } from '@/lib/noteHeaderConstants';
 import { useAttachmentUpload } from '@/hooks/useAttachmentUpload';
 import { useReadAloud } from '@/hooks/useReadAloud';
 import { NOTE_HEADER_ICON } from '../../sidebarIconStyles';
 import { ShareMenuView } from './ShareMenuView';
+import { NoteActionsMobileRows, NoteFontSizeChoices } from './NoteActionsMobileRows';
+import { NoteCopyRow } from './NoteCopyRow';
 
-type MenuView = 'menu' | 'share' | 'read';
+type MenuView = 'menu' | 'share' | 'read' | 'font';
 
 interface NoteActionsMenuProps {
   noteId: string;
@@ -129,11 +132,30 @@ export function NoteActionsMenu({
             </Button>
           )}
 
+          <NoteCopyRow copyKey={COPY_KEY_NOTE_MD} label={COPY_MARKDOWN_LABEL} getValue={getContent} />
+          <NoteCopyRow
+            copyKey={COPY_KEY_NOTE_TITLE}
+            label={COPY_TITLE_LABEL}
+            getValue={() => title}
+            disabled={title === ''}
+          />
+
+          <NoteActionsMobileRows
+            onOpenFontSize={() => {
+              setView('font');
+            }}
+          />
+
           <Button variant="ghost" className="menu-row md:hidden" onClick={handleTags}>
             <Tag />
             Tags
           </Button>
         </div>
+      )}
+      {view === 'font' && (
+        <SubView onBack={backToMenu}>
+          <NoteFontSizeChoices />
+        </SubView>
       )}
       {view === 'share' && (
         <SubView onBack={backToMenu}>

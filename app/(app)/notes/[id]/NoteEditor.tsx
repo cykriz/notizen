@@ -4,6 +4,7 @@ import { MarkdownEditor } from '@/components/MarkdownEditor';
 import type { MarkdownEditorHandle } from '@/hooks/useMarkdownEditorHandle';
 import { useAutoSave } from '@/hooks/useAutoSave';
 import { useAutoShowOutline } from '@/hooks/useAutoShowOutline';
+import { useOutlineWorthShowing } from '@/hooks/useOutlineWorthShowing';
 import { useDraft } from '@/hooks/useDraft';
 import { useFocusOnEditMode } from '@/hooks/useFocusOnEditMode';
 import { useNoteAttachments } from '@/hooks/useNoteAttachments';
@@ -139,6 +140,8 @@ export function NoteEditor({ note, allTags, notes }: NoteEditorProps) {
     setOutlineVisible,
   });
 
+  const showOutlineButton = useOutlineWorthShowing(editorRef, headings.length, preview);
+
   const handleHeadingClick = useCallback((line: number) => {
     editorRef.current?.scrollToLine(line);
   }, []);
@@ -162,6 +165,8 @@ export function NoteEditor({ note, allTags, notes }: NoteEditorProps) {
         getContent={getContent}
         outlineVisible={outlineVisible}
         onToggleOutline={handleToggleOutline}
+        onHeadingClick={handleHeadingClick}
+        showOutlineButton={showOutlineButton}
         tags={tags}
         allTags={allTags}
         onTagsChange={handleTagsChange}
