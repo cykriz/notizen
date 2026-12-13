@@ -465,8 +465,8 @@ documentation and executes nothing.
 check, lint, typecheck, unit tests, then a code review) and `scripts/hooks/commit-msg` (English commit
 messages). The code review only runs when the working tree holds changes no review has seen (the
 reviewed tree is kept in the ref `refs/review/stamp`): the commit then waits while the open Claude
-Code session reviews just those changes, fixes confirmed findings and stages fixes in files you
-staged whole — this sends the changes to the model and costs tokens. Without an open session the
+Code session reviews just those changes, fixes confirmed findings in the working tree (unstaged, so they
+form a commit of their own) — this sends the changes to the model and costs tokens. Without an open session the
 commit is blocked until one has reviewed. To drop the review, delete that block from
 `scripts/hooks/pre-commit` and the `Stop` hooks from `.claude/settings.json`.
 This local setting overrides a global `core.hooksPath` in this repo. Every `git push` runs

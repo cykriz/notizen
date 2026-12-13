@@ -29,16 +29,18 @@ Agent limits: `review-changes` (read-only Bash) and `plan-alternatives` (no read
 
 ## Code Review (automatic)
 
-**Trigger: the user's commit, nothing else.** Never start a review on your own initiative — not
-after implementing, not for tweaks. When `git commit` finds changes no review has seen, the
-pre-commit hook wakes this session with a "Commit review" message (`scripts/review-stamp.ts`, `Stop`
-hooks in `.claude/settings.json`) and the commit waits. Then, in that turn:
+**Two triggers, both by hook, never on your own initiative** (`scripts/review-stamp.ts`, `Stop` hooks in
+`.claude/settings.json`): (1) **once after the first implementation** — the `Stop` hook ends the first turn
+that leaves unreviewed changes with a "Post-implementation review" message, once per `HEAD`; later tweaks
+are not reviewed; (2) **the user's commit**, only if the tree changed since the last review: when
+`git commit` finds changes no review has seen, the pre-commit hook wakes this session with a "Commit
+review" message and the commit waits. In both cases, in that turn:
 
 1. Run subagent `review-changes` with exactly the prompt the message gives — a tree range covering only
    what is new since the last review, so nothing is reviewed twice. How to call it, and the fallback
    when it does not resolve, live in `.claude/commands/review.md` (it also serves a manual `/review`).
 2. Triage (below), weighing what this chat decided on purpose. Fix confirmed findings in the working
-   tree; never stage or commit — the hook stages fixes in files the user staged whole.
+   tree; never stage or commit — fixes stay unstaged, the user commits them separately.
 3. End the reply with one status line: `REVIEW: clean`, `REVIEW: fixed`, or `REVIEW: open <n>` for
    findings only the user can decide (those block the commit). Until that line comes the commit
    keeps waiting — a turn without it (e.g. while the subagent runs) changes nothing; after 15 minutes
