@@ -1,22 +1,20 @@
 'use client';
 
-import { memo, useCallback, useState } from 'react';
-import { Copy, Check, Eye, List } from 'lucide-react';
+import { memo, useState } from 'react';
+import { Eye, List } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { DEFAULT_NOTE_TITLE, PREVIEW_EDIT } from '@/lib/constants';
 import type { PreviewMode } from '@/lib/types';
-import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import type { Attachment } from '@/lib/fsNotes';
 import { TagInput } from './TagInput';
-import { PREVIEW_LABEL } from '@/lib/noteHeaderConstants';
+import { OUTLINE_LABEL, PREVIEW_LABEL } from '@/lib/noteHeaderConstants';
+import { NoteOutlinePopover } from '@/components/NoteOutlinePopover';
 import { NOTE_HEADER_ICON } from '../../sidebarIconStyles';
 import { NoteFontSizeMenu } from '@/components/NoteFontSizeMenu';
 import { NoteActionsMenu } from './NoteActionsMenu';
-
-const COPY_KEY_NOTE_MD = 'note-md';
 
 interface NoteHeaderProps {
   noteId: string;
@@ -27,6 +25,9 @@ interface NoteHeaderProps {
   getContent: () => string;
   outlineVisible: boolean;
   onToggleOutline: () => void;
+  onHeadingClick: (line: number) => void;
+  // Mobile outline button: shown only while the outline is worth it (see useOutlineWorthShowing).
+  showOutlineButton: boolean;
   tags: string[];
   allTags: string[];
   onTagsChange: (tags: string[]) => void;
@@ -42,18 +43,14 @@ export const NoteHeader = memo(function NoteHeader({
   getContent,
   outlineVisible,
   onToggleOutline,
+  onHeadingClick,
+  showOutlineButton,
   tags,
   allTags,
   onTagsChange,
   onFileUploaded,
 }: NoteHeaderProps) {
   const [tagsExpanded, setTagsExpanded] = useState(false);
-  const { copiedKey, copy } = useCopyToClipboard();
-  const isCopied = copiedKey === COPY_KEY_NOTE_MD;
-
-  const handleCopy = useCallback(() => {
-    void copy(COPY_KEY_NOTE_MD, getContent());
-  }, [copy, getContent]);
 
   return (
     <Card className="shrink-0 gap-0 py-0 shadow-panel z-10 mx-2 mt-2">
@@ -96,10 +93,19 @@ export const NoteHeader = memo(function NoteHeader({
         )}
 
         <div className="relative z-20 flex shrink-0 items-center gap-2 md:gap-1">
+          {showOutlineButton && (
+            <NoteOutlinePopover
+              getContent={getContent}
+              onHeadingClick={onHeadingClick}
+              triggerClassName={cn('md:hidden', NOTE_HEADER_ICON)}
+            />
+          )}
           <Button
             onClick={onToggleOutline}
             size="icon-xs"
             variant="ghost"
+            aria-label={OUTLINE_LABEL}
+            title={OUTLINE_LABEL}
             className={cn('hidden md:inline-flex', NOTE_HEADER_ICON, { 'bg-accent': outlineVisible })}
           >
             <List />
@@ -117,17 +123,10 @@ export const NoteHeader = memo(function NoteHeader({
               <Eye />
             </Button>
           )}
-          <NoteFontSizeMenu triggerClassName={NOTE_HEADER_ICON} />
-          <Button
-            onClick={handleCopy}
-            size="icon-xs"
-            variant="ghost"
-            aria-label="Markdown kopieren"
-            title="Markdown kopieren"
-            className={NOTE_HEADER_ICON}
-          >
-            {isCopied ? <Check /> : <Copy />}
-          </Button>
+          {/* Below md the font size lives in the "…" menu. */}
+          <div className="hidden md:block">
+            <NoteFontSizeMenu triggerClassName={NOTE_HEADER_ICON} />
+          </div>
           <NoteActionsMenu
             noteId={noteId}
             getContent={getContent}

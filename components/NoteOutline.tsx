@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { OUTLINE_LABEL } from '@/lib/noteHeaderConstants';
 import { extractHeadings, type HeadingItem } from '@/lib/noteHeadings';
 
 interface NoteOutlineProps {
@@ -41,7 +42,7 @@ export function NoteOutline({ content, headings: providedHeadings, onHeadingClic
 
   return (
     <nav className={cn('py-4 overflow-y-auto h-full', className)}>
-      <p className="px-4 mb-2 text-xs font-medium text-muted-foreground uppercase tracking-wider">Gliederung</p>
+      <p className="px-4 mb-2 text-xs font-medium text-muted-foreground uppercase tracking-wider">{OUTLINE_LABEL}</p>
       <ul className="px-1">
         {headings.map((heading, idx) => (
           <li key={`${String(heading.line)}-${String(idx)}`}>

@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from 'react';
 import type { MarkdownEditorHandle } from '@/hooks/useMarkdownEditorHandle';
 import { extractHeadings } from '@/lib/noteHeadings';
+import { isOutlineWorthShowing, observeOverflow } from '@/hooks/useOutlineWorthShowing';
 
 interface UseAutoShowOutlineOptions {
   noteId: string;
@@ -16,8 +17,9 @@ export function useAutoShowOutline({
   setOutlineVisible,
 }: UseAutoShowOutlineOptions) {
   useEffect(() => {
-    if (extractHeadings(initialContent).length < 2) {
-      return;
+    const headingCount = extractHeadings(initialContent).length;
+    if (!isOutlineWorthShowing(headingCount, true)) {
+      return; // no observers for notes that can never open the outline
     }
 
     const container = editorRef.current?.getScrollContainer();
@@ -25,19 +27,13 @@ export function useAutoShowOutline({
       return;
     }
 
-    const observer = new ResizeObserver(() => {
-      if (container.scrollHeight > container.clientHeight) {
+    // Opens once; a later manual close must stay closed, so only the first hit counts.
+    let opened = false;
+    return observeOverflow(container, (overflows) => {
+      if (!opened && isOutlineWorthShowing(headingCount, overflows)) {
+        opened = true;
         setOutlineVisible(true);
-        observer.disconnect();
       }
     });
-    observer.observe(container);
-    if (container.firstElementChild) {
-      observer.observe(container.firstElementChild);
-    }
-
-    return () => {
-      observer.disconnect();
-    };
   }, [noteId, initialContent, editorRef, setOutlineVisible]);
 }

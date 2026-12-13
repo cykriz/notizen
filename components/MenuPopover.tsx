@@ -18,6 +18,8 @@ interface MenuPopoverProps {
   active?: boolean;
   /** Width of the panel. */
   contentClassName?: string;
+  /** Passed to the panel; preventDefault keeps focus where the content's action put it. */
+  onCloseAutoFocus?: (event: Event) => void;
   children: ReactNode;
 }
 
@@ -36,6 +38,7 @@ export function MenuPopover({
   triggerClassName,
   active = false,
   contentClassName,
+  onCloseAutoFocus,
   children,
 }: MenuPopoverProps) {
   return (
@@ -51,7 +54,7 @@ export function MenuPopover({
           {triggerContent}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={-3} className={contentClassName}>
+      <PopoverContent align="end" sideOffset={-3} className={contentClassName} onCloseAutoFocus={onCloseAutoFocus}>
         <PopoverArrow className="-translate-y-1/2" />
         {children}
       </PopoverContent>
