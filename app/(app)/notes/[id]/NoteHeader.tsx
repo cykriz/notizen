@@ -10,11 +10,12 @@ import { DEFAULT_NOTE_TITLE, PREVIEW_EDIT } from '@/lib/constants';
 import type { PreviewMode } from '@/lib/types';
 import type { Attachment } from '@/lib/fsNotes';
 import { TagInput } from './TagInput';
-import { OUTLINE_LABEL, PREVIEW_LABEL } from '@/lib/noteHeaderConstants';
+import { COPY_KEY_NOTE_TITLE, COPY_TITLE_LABEL, OUTLINE_LABEL, PREVIEW_LABEL } from '@/lib/noteHeaderConstants';
 import { NoteOutlinePopover } from '@/components/NoteOutlinePopover';
 import { NOTE_HEADER_ICON } from '../../sidebarIconStyles';
 import { NoteFontSizeMenu } from '@/components/NoteFontSizeMenu';
 import { NoteActionsMenu } from './NoteActionsMenu';
+import { NoteCopyRow } from './NoteCopyRow';
 
 interface NoteHeaderProps {
   noteId: string;
@@ -73,6 +74,15 @@ export const NoteHeader = memo(function NoteHeader({
           placeholder="Notiz-Titel…"
           rounded={false}
           className="flex-1 text-lg p-0 font-semibold h-auto border-none shadow-none focus-visible:ring-0 placeholder:text-xl md:placeholder:text-2xl bg-transparent"
+        />
+
+        <NoteCopyRow
+          iconOnly
+          copyKey={COPY_KEY_NOTE_TITLE}
+          label={COPY_TITLE_LABEL}
+          getValue={() => title}
+          disabled={title === ''}
+          className="hidden shrink-0 md:inline-flex"
         />
 
         <TagInput tags={tags} allTags={allTags} onChange={onTagsChange} compact className="hidden md:flex min-w-0" />

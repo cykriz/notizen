@@ -63,15 +63,22 @@ test.describe('note header', () => {
     await expect.poll(() => fontSizeOf(preview)).toBe('18px');
   });
 
-  test('title and whole-note copy live in the "…" menu', async ({ page, context }) => {
+  test('title copy sits next to the title; whole-note copy lives in the "…" menu', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await createNote(page, 'Nur Titel', 'Der Inhalt');
     const readClipboard = () => page.evaluate(() => navigator.clipboard.readText());
 
     await expect(page.getByRole('button', { name: COPY_MARKDOWN_LABEL })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
-    await page.getByRole('button', { name: COPY_TITLE_LABEL }).click();
+    const copyTitle = page.getByRole('button', { name: COPY_TITLE_LABEL });
+    const titleBox = await boxOf(page.locator('#note-title'));
+    const copyBox = await boxOf(copyTitle);
+    expect(copyBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+    expect(Math.abs(copyBox.y + copyBox.height / 2 - (titleBox.y + titleBox.height / 2))).toBeLessThan(8);
+    await copyTitle.click();
     await expect.poll(readClipboard).toBe('Nur Titel');
+    await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
+    // Exactly one title-copy control per layout: the menu row is hidden from md.
+    await expect(copyTitle).toHaveCount(1);
     await page.getByRole('button', { name: COPY_MARKDOWN_LABEL }).click();
     await expect.poll(readClipboard).toBe('Der Inhalt');
   });
