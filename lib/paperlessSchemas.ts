@@ -81,12 +81,12 @@ function searchTerm(value: string | undefined): string | undefined {
   return trimmed === '' ? undefined : trimmed;
 }
 
-/** The upstream search params of a document list request. Without a search, newest first;
+/** The upstream search params of a document list request. Without a search, most recently added (scanned) first;
  *  both searches carry paperless's relevance score, so they keep its ranking. */
 export function documentListSearch(q: { query?: string; text?: string }) {
   const query = searchTerm(q.query);
   const text = searchTerm(q.text);
-  return { query, text, ordering: query === undefined && text === undefined ? '-created' : undefined };
+  return { query, text, ordering: query === undefined && text === undefined ? '-added' : undefined };
 }
 
 export const DocumentFileQuery = z.object({
