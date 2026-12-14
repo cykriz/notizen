@@ -22,7 +22,7 @@ export const GET = route({
   description:
     'Visibility is governed by paperless (the configured token), not by the notes tag scope. '
     + '`query` is the full-text search (whole words, wildcards), `text` the substring search on title and OCR text; '
-    + 'without either the newest documents come first. Page with `page` until `next` is null.',
+    + 'without either the most recently added documents come first. Page with `page` until `next` is null.',
   query: DocumentListQuery,
   // 404: `page` past the last page (paperless pages like DRF).
   responses: { 200: PaperlessDocumentPageSchema, 404: ErrorSchema.describe('Page out of range'), ...PAPERLESS_JSON_ERRORS },

@@ -258,10 +258,10 @@ describe('paperless client', () => {
     expect(nextPageNumber(null)).toBeNull();
   });
 
-  test('the list search maps text to substring and query to full-text; only the plain list is newest first', () => {
+  test('the list search maps text to substring and query to full-text; only the plain list is most recently added first', () => {
     expect(documentListSearch({ text: ' condir ' })).toEqual({ query: undefined, text: 'condir', ordering: undefined });
     expect(documentListSearch({ query: 'condir*' })).toEqual({ query: 'condir*', text: undefined, ordering: undefined });
-    expect(documentListSearch({ query: '  ', text: '' })).toEqual({ query: undefined, text: undefined, ordering: '-created' });
+    expect(documentListSearch({ query: '  ', text: '' })).toEqual({ query: undefined, text: undefined, ordering: '-added' });
   });
 
   test('query and text are mutually exclusive; a blank one does not count', () => {
