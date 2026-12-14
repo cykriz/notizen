@@ -138,6 +138,8 @@ export function NoteActionsMenu({
             label={COPY_TITLE_LABEL}
             getValue={() => title}
             disabled={title === ''}
+            // From md the header has its own button next to the title.
+            className="md:hidden"
           />
 
           <NoteActionsMobileRows
