@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { TEST_API_KEY, TEST_PORT } from '../playwright.config';
 import { STUB_DOCS, STUB_TASK } from '../paperlessStub';
+import { SYNC_DONE_TITLE, SYNC_ERROR_TITLE, SYNC_IDLE_LABEL } from '../../lib/syncStatusConstants';
 import { boxOf } from './geometry';
 import { goOffline, goOnline } from './helpers';
 
@@ -224,5 +225,33 @@ test.describe('paperless documents', () => {
     } finally {
       await keyApi.dispose();
     }
+  });
+  // The cloud button on /documents also reloads the list: a document scanned after the
+  // view opened shows up on a press, without a page reload. page.route stands in for the
+  // newly scanned document, so the shared stub stays untouched for parallel tests.
+  test('the sync button reloads the document list', async ({ page }) => {
+    await page.goto('/documents');
+    const rows = page.getByTestId('document-row');
+    await expect(rows).toHaveCount(STUB_DOCS.length);
+
+    const scanned = { id: 99, title: 'Frisch gescannt', originalFileName: 'scan.pdf', created: '2026-12-18', pageCount: 1, correspondent: null, documentType: null, tags: [] };
+    await page.route('**/api/paperless/documents?*', async (route) => {
+      const upstream = await route.fetch();
+      const body = (await upstream.json()) as { results: unknown[] };
+      await route.fulfill({ response: upstream, json: { ...body, results: [scanned, ...body.results] } });
+    });
+
+    const sync = page.locator('[data-sidebar="header"]').getByRole('button', { name: SYNC_IDLE_LABEL });
+    await sync.click();
+    await expect(rows.filter({ hasText: scanned.title })).toHaveCount(1);
+    await expect(sync).toHaveAttribute('title', SYNC_DONE_TITLE);
+
+    // A failed reload is not reported as success.
+    await page.unroute('**/api/paperless/documents?*');
+    await page.route('**/api/paperless/documents?*', async (route) => {
+      await route.fulfill({ status: 500, json: { error: 'Internal Server Error' } });
+    });
+    await sync.click();
+    await expect(sync).toHaveAttribute('title', SYNC_ERROR_TITLE);
   });
 });

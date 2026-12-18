@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { FileArchive, TriangleAlert, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import {
   DOCUMENTS_SEARCH_PLACEHOLDER,
   DOCUMENTS_STATUS,
 } from '@/lib/paperlessConstants';
+import { DataContext, useData } from '../dataContext';
 import { documentPath } from './documentPaths';
 import { DocumentRow } from './DocumentRow';
 import { DocumentsHint } from './DocumentsHint';
@@ -25,7 +26,21 @@ export function DocumentsSidebar({ header }: { header: React.ReactNode }) {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
   const [query, setQuery] = useState('');
-  const { docs, next, status, loadingMore, moreFailed, loadMore } = useDocumentSearch(query);
+  const { docs, next, status, loadingMore, moreFailed, loadMore, refresh } = useDocumentSearch(query);
+  const data = useData();
+  // The cloud button in the header only knows `syncNow`: here it also reloads the paperless
+  // list, so a freshly scanned document shows up without a page reload. allSettled keeps the
+  // button busy until both are done; either failure reaches its error flash.
+  const headerData = useMemo(() => ({
+    ...data,
+    syncNow: async () => {
+      const results = await Promise.allSettled([data.syncNow(), refresh()]);
+      const failed = results.find((r) => r.status === 'rejected');
+      if (failed) {
+        throw failed.reason;
+      }
+    },
+  }), [data, refresh]);
 
   const onNavigate = useCallback(() => {
     setOpenMobile(false);
@@ -33,7 +48,7 @@ export function DocumentsSidebar({ header }: { header: React.ReactNode }) {
 
   return (
     <Sidebar variant="floating">
-      {header}
+      <DataContext.Provider value={headerData}>{header}</DataContext.Provider>
       <div className="px-2">
         <Input
           type="search"

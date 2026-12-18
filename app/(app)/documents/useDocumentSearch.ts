@@ -42,7 +42,8 @@ export function useDocumentSearch(query: string) {
   const abortRef = useRef<AbortController | null>(null);
 
   // Page 1 replaces the list, later pages append. A newer request aborts the older one.
-  const load = useCallback(async (q: string, page: number) => {
+  // Resolves false only when this request failed; aborted counts as ok (the newer one owns the state).
+  const load = useCallback(async (q: string, page: number): Promise<boolean> => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -52,7 +53,7 @@ export function useDocumentSearch(query: string) {
       result = await fetchPage(q, page, controller.signal);
     } catch {
       // Aborted by a newer request: that one owns the state.
-      return;
+      return true;
     }
 
     setState((s) => {
@@ -65,6 +66,7 @@ export function useDocumentSearch(query: string) {
       const docs = page === 1 ? result.results : [...s.docs, ...result.results];
       return { query: q, docs, next: result.next, status: DOCUMENTS_STATUS.READY, loadingMore: false, moreFailed: false };
     });
+    return typeof result !== 'string';
   }, []);
 
   useEffect(() => {
@@ -91,5 +93,13 @@ export function useDocumentSearch(query: string) {
     }
   }, [load, listQuery, next]);
 
-  return { ...state, status: isOnline ? state.status : DOCUMENTS_STATUS.OFFLINE, loadMore };
+  // On-demand reload of page 1 for what the search box shows now (the cloud button), not the
+  // debounced list query. Rejects on failure so the button can flash its error state.
+  const refresh = useCallback(async () => {
+    if (!(await load(query, 1))) {
+      throw new Error('paperless document list could not be reloaded');
+    }
+  }, [load, query]);
+
+  return { ...state, status: isOnline ? state.status : DOCUMENTS_STATUS.OFFLINE, loadMore, refresh };
 }
