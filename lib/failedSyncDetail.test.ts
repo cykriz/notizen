@@ -16,6 +16,7 @@ import {
 import { type FailedSyncSources, buildClipboardText, toFailedSyncDetails } from './failedSyncDetail';
 import { buildFailure, dedupeByEntity } from './failedSyncQueue';
 import type { SyncQueueEntry } from './localCache';
+import { TODO_DUE_LABEL } from './todoDue';
 import type { Note, NoteSummary, SyncFailureInfo, Todo } from './types';
 
 function summary(over: Partial<NoteSummary> = {}): NoteSummary {
@@ -131,6 +132,18 @@ describe('failedSyncDetail — content resolution', () => {
 
     expect(labels).toContain(FAILED_SYNC_TODO_QUADRANT);
     expect(labels).toContain(FAILED_SYNC_TODO_COMPLETED);
+  });
+
+  test('a deadline renders as its Berlin day, an unreadable one as the raw text, an empty one not at all', () => {
+    const dueRow = (dueDate: string) => {
+      const e = entry({ entityType: SYNC_ENTITY.TODO, entityId: 't1', payload: { dueDate } });
+      return one(e, sources({ todos: [todo()] })).fields.find((f) => f.label === TODO_DUE_LABEL)?.value;
+    };
+
+    expect(dueRow('2026-07-30')).toBe('30.07.2026');
+    expect(dueRow('2026-01-15T23:30:00Z')).toBe('16.01.2026');
+    expect(dueRow('irgendwann')).toBe('irgendwann');
+    expect(dueRow('')).toBeUndefined();
   });
 });
 

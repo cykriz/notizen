@@ -20,8 +20,8 @@ const emptySubscribe = () => noop;
  *
  * - **Derived value** — gate it on this hook, which returns the SSR value during
  *   hydration via `getServerSnapshot`. Use this whenever the value is recomputed
- *   from the external source on every render (`useFailedEntityIds`, `TodoCard`'s
- *   overdue badge, `useColorMode`).
+ *   from the external source on every render (`useFailedEntityIds`,
+ *   `useColorMode`). `useToday` is the same shape with its own store: `null` until mounted.
  * - **State the user can later own** — seed it SSR-neutral and correct it in a mount
  *   effect, because a gate would keep overwriting the user's own value
  *   (`useDataSync`'s queue counts, `NoteEditor`'s preview mode).

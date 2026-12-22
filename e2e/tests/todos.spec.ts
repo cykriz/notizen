@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { deleteAllTodos } from './helpers';
+import { PHONE_VIEWPORT, deleteAllTodos, goOffline, goOnline, watchForHydrationErrors } from './helpers';
 import { boxOf } from './geometry';
 import {
   ADD_DETAILED_LABEL,
@@ -188,5 +188,165 @@ test.describe('Todo board', () => {
 
     await page.reload();
     await expect(inboxCards(page).first()).toContainText(SEED_TITLES[2]);
+  });
+});
+
+/** Creates a todo over the API with a stored deadline of any shape; returns its id. */
+async function seedWithDue(page: Page, title: string, dueDate: string): Promise<string> {
+  const response = await page.request.post('/api/todos', { data: { title, quadrant: 'inbox', dueDate } });
+  expect(response.ok()).toBe(true);
+  return ((await response.json()) as { id: string }).id;
+}
+
+async function storedDue(page: Page, id: string): Promise<string | undefined> {
+  const response = await page.request.get(`/api/todos/${id}`);
+  return ((await response.json()) as { dueDate?: string }).dueDate;
+}
+
+function card(page: Page, title: string) {
+  return page.locator('[data-todo-id]').filter({ hasText: title });
+}
+
+async function openCard(page: Page, title: string) {
+  await card(page, title).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+async function save(page: Page): Promise<void> {
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /Speichern|Erstellen/ }).click();
+  await expect(dialog).toBeHidden();
+}
+
+test.describe('Todo deadline', () => {
+  let hydrationErrors: string[];
+
+  test.beforeEach(async ({ page }) => {
+    hydrationErrors = watchForHydrationErrors(page);
+    await page.goto('/todos');
+    await deleteAllTodos(page);
+    await page.goto('/todos');
+  });
+
+  test.afterEach(() => {
+    expect(hydrationErrors).toEqual([]);
+  });
+
+  test('is optional, can be set on create and removed again', async ({ page }) => {
+    await addToInbox(page, 'Ohne');
+    await expect(card(page, 'Ohne').locator('[data-slot="badge"]')).toHaveCount(0);
+
+    await column(page, INBOX_META.label).getByRole('button', { name: ADD_DETAILED_LABEL }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByPlaceholder('Titel…').fill('Steuer');
+    await dialog.getByLabel('Frist (optional)').fill('2099-01-15');
+    await save(page);
+    await expect(card(page, 'Steuer').getByText('15.01.2099', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(card(page, 'Steuer').getByText('15.01.2099', { exact: true })).toBeVisible();
+
+    await openCard(page, 'Steuer');
+    await dialog.getByRole('button', { name: 'Frist entfernen' }).click();
+    await save(page);
+    await expect(card(page, 'Steuer').locator('[data-slot="badge"]')).toHaveCount(0);
+    await page.reload();
+    await expect(card(page, 'Steuer')).toBeVisible();
+    await expect(card(page, 'Steuer').locator('[data-slot="badge"]')).toHaveCount(0);
+  });
+
+  test('marks a passed deadline until the todo is ticked off', async ({ page }) => {
+    await seedWithDue(page, 'Verpasst', '2020-01-15');
+    await page.reload();
+    await expect(card(page, 'Verpasst').getByText('Überfällig: 15.01.2020')).toBeVisible();
+
+    await card(page, 'Verpasst').getByRole('checkbox').click();
+    await expect(column(page, DONE_META.label).getByText('15.01.2020', { exact: true })).toBeVisible();
+    await expect(page.getByText('Überfällig')).toHaveCount(0);
+  });
+
+  test('a half-typed date is not saved as removed', async ({ page }) => {
+    const id = await seedWithDue(page, 'Halb', '2099-01-15');
+    await page.reload();
+    const dialog = await openCard(page, 'Halb');
+    // Chromium focuses the first segment; Backspace empties just that one.
+    await dialog.getByLabel('Frist (optional)').focus();
+    await page.keyboard.press('Backspace');
+    await expect(dialog.getByLabel('Frist (optional)')).toHaveValue('');
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+
+    await expect(dialog.locator('#todo-due:invalid')).toBeVisible();
+    expect(await storedDue(page, id)).toBe('2099-01-15');
+
+    // Removing on purpose still works from the half-typed state.
+    await dialog.getByRole('button', { name: 'Frist entfernen' }).click();
+    await save(page);
+    await expect.poll(() => storedDue(page, id)).toBeUndefined();
+  });
+
+  test('a title edit keeps a stored timestamp and an unreadable value as they are', async ({ page }) => {
+    const timestamp = '2099-01-15T23:30:00Z';
+    const stampId = await seedWithDue(page, 'Stempel', timestamp);
+    const oddId = await seedWithDue(page, 'Kaputt', 'irgendwann');
+    await page.reload();
+    // 23:30Z is already the next day in Berlin.
+    await expect(card(page, 'Stempel').getByText('16.01.2099', { exact: true })).toBeVisible();
+    await expect(card(page, 'Kaputt').getByText('Frist unlesbar')).toBeVisible();
+
+    for (const [title, id, due] of [['Stempel', stampId, timestamp], ['Kaputt', oddId, 'irgendwann']]) {
+      const dialog = await openCard(page, title);
+      await dialog.getByPlaceholder('Titel…').fill(`${title} neu`);
+      const saved = page.waitForResponse((r) => r.url().endsWith(`/api/todos/${id}`) && r.request().method() === 'PUT');
+      await save(page);
+      await saved;
+      expect(await storedDue(page, id)).toBe(due);
+    }
+
+    const dialog = await openCard(page, 'Kaputt neu');
+    await expect(dialog.getByText('irgendwann')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Frist entfernen' }).click();
+    await save(page);
+    await expect(page.getByText('Frist unlesbar')).toHaveCount(0);
+    await expect.poll(() => storedDue(page, oddId)).toBeUndefined();
+  });
+
+  test('an idle board turns a card overdue at midnight in Berlin', async ({ page }) => {
+    await seedWithDue(page, 'Heute', '2099-06-10');
+    // 23:59 in Berlin (UTC+2).
+    await page.clock.install({ time: new Date('2099-06-10T21:59:00Z') });
+    await page.reload();
+    await expect(card(page, 'Heute').getByText('10.06.2099', { exact: true })).toBeVisible();
+
+    await page.clock.runFor(120_000);
+    await expect(card(page, 'Heute').getByText('Überfällig: 10.06.2099')).toBeVisible();
+  });
+
+  test('a deadline set offline syncs once back online', async ({ page }) => {
+    const id = await seedWithDue(page, 'Unterwegs', '2099-01-15');
+    await page.reload();
+    await expect(card(page, 'Unterwegs')).toBeVisible();
+    await goOffline(page);
+
+    const dialog = await openCard(page, 'Unterwegs');
+    await dialog.getByLabel('Frist (optional)').fill('2099-02-20');
+    await save(page);
+    await expect(card(page, 'Unterwegs').getByText('20.02.2099', { exact: true })).toBeVisible();
+
+    await goOnline(page);
+    await expect.poll(() => storedDue(page, id), { timeout: 20_000 }).toBe('2099-02-20');
+  });
+
+  test('the remove button sits beside the field on a phone', async ({ page }) => {
+    await seedWithDue(page, 'Schmal', '2099-01-15');
+    await page.setViewportSize(PHONE_VIEWPORT);
+    await page.reload();
+    const dialog = await openCard(page, 'Schmal');
+    const field = await boxOf(dialog.getByLabel('Frist (optional)'));
+    const remove = await boxOf(dialog.getByRole('button', { name: 'Frist entfernen' }));
+
+    expect(remove.x).toBeGreaterThanOrEqual(field.x + field.width);
+    expect(remove.y).toBeLessThan(field.y + field.height);
+    expect(remove.x + remove.width).toBeLessThanOrEqual(PHONE_VIEWPORT.width);
   });
 });

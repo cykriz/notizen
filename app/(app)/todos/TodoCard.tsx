@@ -12,6 +12,8 @@ import { QUADRANT } from '@/lib/constants';
 import { TODO_COLUMN_DRAG_MIME, TODO_DRAG_MIME, canEnterDo, columnOf } from '@/lib/todoColumns';
 import { dropsAbove } from '@/lib/todoOrder';
 import { FAILED_SYNC_CARD_LABEL, FAILED_SYNC_CARD_TOOLTIP } from '@/lib/failedSyncConstants';
+import { TodoDueBadge } from './TodoDueBadge';
+import { TODO_CARD_BADGE } from './todoColumnStyles';
 import { useData } from '../dataContext';
 import { useReportedTransition } from '../navigationLoading';
 import type { Todo } from '@/lib/fsTodos';
@@ -129,6 +131,7 @@ export const TodoCard = memo(function TodoCard({
         <span className={cn('text-sm leading-tight mr-2', { 'line-through text-muted-foreground': todo.completed })}>
           {todo.title}
         </span>
+        <TodoDueBadge todo={todo} />
         {hasDescription && (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -149,8 +152,8 @@ export const TodoCard = memo(function TodoCard({
         {syncFailed && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Badge variant="destructive" className="mr-2 text-xs px-1.5 py-0 gap-0.5" tabIndex={0}>
-                <CloudAlert className="h-2.5 w-2.5" />
+              <Badge variant="destructive" className={TODO_CARD_BADGE} tabIndex={0}>
+                <CloudAlert />
                 {FAILED_SYNC_CARD_LABEL}
               </Badge>
             </TooltipTrigger>

@@ -150,7 +150,6 @@ export const FAILED_SYNC_CARD_TOOLTIP =
 
 // --- Todo detail rows ---
 export const FAILED_SYNC_TODO_QUADRANT = 'Spalte';
-export const FAILED_SYNC_TODO_DUE = 'Fällig am';
 export const FAILED_SYNC_TODO_COMPLETED = 'Erledigt';
 export const FAILED_SYNC_YES = 'Ja';
 export const FAILED_SYNC_NO = 'Nein';

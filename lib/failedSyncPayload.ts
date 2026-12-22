@@ -11,11 +11,11 @@ import { TODO_COLUMN_META } from './todoColumns';
 import {
   FAILED_SYNC_NO,
   FAILED_SYNC_TODO_COMPLETED,
-  FAILED_SYNC_TODO_DUE,
   FAILED_SYNC_TODO_QUADRANT,
   FAILED_SYNC_YES,
 } from './failedSyncConstants';
 import type { SyncFailureInfo, SyncFailureReason, Todo } from './types';
+import { TODO_DUE_LABEL, dueDay } from './todoDue';
 import { formatDate } from './utils';
 
 const FAILURE_REASONS: readonly string[] = ['server-error', 'max-retries', 'non-retryable', 'not-recorded'];
@@ -84,7 +84,8 @@ export function todoFields(
 
   const dueDate = readString(payload, 'dueDate') ?? todo?.dueDate;
   if (dueDate !== undefined && dueDate !== '') {
-    rows.push({ label: FAILED_SYNC_TODO_DUE, value: formatDate(dueDate) });
+    const day = dueDay(dueDate);
+    rows.push({ label: TODO_DUE_LABEL, value: day === null ? dueDate : formatDate(day) });
   }
 
   const completedRaw = payload.completed;

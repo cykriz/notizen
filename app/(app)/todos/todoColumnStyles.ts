@@ -42,3 +42,6 @@ export const todoColumns: TodoColumnCardMeta[] = TODO_COLUMN_META.map((m) => ({
   ...m,
   ...colorMap[m.key],
 }));
+
+/** The status badges in a card's title line (deadline, failed sync). */
+export const TODO_CARD_BADGE = 'mr-2 text-xs px-1.5 py-0 gap-0.5';

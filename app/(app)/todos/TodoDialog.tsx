@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DueDateField } from './DueDateField';
 import { LinkedNotesField } from './LinkedNotesField';
 import { TodoDescriptionField } from './TodoDescriptionField';
 import { useData } from '../dataContext';
@@ -41,6 +42,9 @@ export function TodoDialog({
   const doBlocked = !canEnterDo(todos, todo?.id);
   const [title, setTitle] = useState(todo?.title ?? defaultTitle ?? '');
   const [description, setDescription] = useState(todo?.description ?? '');
+  // The stored value itself, not its day: a save compares against it below.
+  const storedDue = todo?.dueDate ?? '';
+  const [dueDate, setDueDate] = useState(storedDue);
   const [quadrant, setQuadrant] = useState<TodoQuadrant>(todo?.quadrant ?? defaultQuadrant ?? QUADRANT.INBOX);
   const [linkedNoteIds, setLinkedNoteIds] = useState<string[]>(todo?.linkedNoteIds ?? []);
   const [saving, setSaving] = useState(false);
@@ -55,12 +59,15 @@ export function TodoDialog({
     const desc = description.trim() !== '' ? description.trim() : undefined;
     const linked = linkedNoteIds.length > 0 ? linkedNoteIds : undefined;
     const base = { title: title.trim(), quadrant };
+    // Sent only when changed here, so a title edit neither rewrites a stored timestamp nor
+    // overwrites a deadline another device set meanwhile.
+    const due = dueDate === storedDue ? {} : { dueDate: dueDate === '' ? null : dueDate };
     // The edit branch writes no `order`: a todo moved to Eingang through this Select
     // keeps its old rank and returns to where it was. Only a positioned drop and a
     // create decide a position — see lib/todoOrder.ts.
     const action = isEdit
-      ? updateTodo(todo.id, { ...base, description: desc ?? null, linkedNoteIds: linked ?? null })
-      : createTodo({ ...base, description: desc, linkedNoteIds: linked, ...inboxRankFor(quadrant, todos) });
+      ? updateTodo(todo.id, { ...base, description: desc ?? null, linkedNoteIds: linked ?? null, ...due })
+      : createTodo({ ...base, description: desc, dueDate: dueDate !== '' ? dueDate : undefined, linkedNoteIds: linked, ...inboxRankFor(quadrant, todos) });
     void action
       .then(() => {
         onOpenChange(false);
@@ -108,6 +115,7 @@ export function TodoDialog({
               }}
             />
             <TodoDescriptionField value={description} onChange={setDescription} notes={notes} />
+            <DueDateField value={dueDate} onChange={setDueDate} />
             <div>
               <Label className="mb-1.5" htmlFor="todo-quadrant">
                 Spalte
