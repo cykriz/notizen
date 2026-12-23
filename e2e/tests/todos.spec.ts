@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { PHONE_VIEWPORT, deleteAllTodos, goOffline, goOnline, watchForHydrationErrors } from './helpers';
 import { boxOf } from './geometry';
 import {
@@ -8,6 +8,8 @@ import {
   DO_LIMIT,
   TODO_COLUMN_META,
 } from '../../lib/todoColumns';
+import { QUADRANT } from '../../lib/constants';
+import type { TodoQuadrant } from '../../lib/types';
 
 const [INBOX_META, DO_META, DONE_META] = TODO_COLUMN_META;
 
@@ -192,8 +194,13 @@ test.describe('Todo board', () => {
 });
 
 /** Creates a todo over the API with a stored deadline of any shape; returns its id. */
-async function seedWithDue(page: Page, title: string, dueDate: string): Promise<string> {
-  const response = await page.request.post('/api/todos', { data: { title, quadrant: 'inbox', dueDate } });
+async function seedWithDue(
+  page: Page,
+  title: string,
+  dueDate: string,
+  quadrant: TodoQuadrant = QUADRANT.INBOX,
+): Promise<string> {
+  const response = await page.request.post('/api/todos', { data: { title, quadrant, dueDate } });
   expect(response.ok()).toBe(true);
   return ((await response.json()) as { id: string }).id;
 }
@@ -337,16 +344,79 @@ test.describe('Todo deadline', () => {
     await expect.poll(() => storedDue(page, id), { timeout: 20_000 }).toBe('2099-02-20');
   });
 
-  test('the remove button sits beside the field on a phone', async ({ page }) => {
-    await seedWithDue(page, 'Schmal', '2099-01-15');
-    await page.setViewportSize(PHONE_VIEWPORT);
-    await page.reload();
-    const dialog = await openCard(page, 'Schmal');
-    const field = await boxOf(dialog.getByLabel('Frist (optional)'));
-    const remove = await boxOf(dialog.getByRole('button', { name: 'Frist entfernen' }));
+  // 360px is the narrowest phone the row must fit; below that it wraps.
+  for (const viewport of [{ width: 360, height: 800 }, PHONE_VIEWPORT, { width: 1280, height: 720 }]) {
+    test(`deadline, remove button and column share one row at ${String(viewport.width)}px`, async ({ page }) => {
+      // "Erledigen" is the widest column label.
+      await seedWithDue(page, 'Schmal', '2099-01-15', QUADRANT.DO);
+      await page.setViewportSize(viewport);
+      await page.reload();
+      const dialog = await openCard(page, 'Schmal');
+      const dateInput = dialog.getByLabel('Frist (optional)');
+      const select = dialog.getByLabel('Spalte');
+      await expect(select).toHaveText(DO_META.label);
+      const field = await boxOf(dateInput);
+      const remove = await boxOf(dialog.getByRole('button', { name: 'Frist entfernen' }));
+      const trigger = await boxOf(select);
+      const frame = await boxOf(dialog);
 
-    expect(remove.x).toBeGreaterThanOrEqual(field.x + field.width);
-    expect(remove.y).toBeLessThan(field.y + field.height);
-    expect(remove.x + remove.width).toBeLessThanOrEqual(PHONE_VIEWPORT.width);
-  });
+      expect(remove.x).toBeGreaterThanOrEqual(field.x + field.width);
+      expect(remove.y).toBeLessThan(field.y + field.height);
+      expect(trigger.x).toBeGreaterThanOrEqual(remove.x + remove.width);
+      expect(trigger.y).toBeLessThan(field.y + field.height);
+      expect(trigger.y + trigger.height).toBeGreaterThan(field.y);
+      expect(trigger.x + trigger.width).toBeLessThanOrEqual(frame.x + frame.width);
+
+      // A squeezed date input clips its text without any overflow to measure, so compare
+      // its width with the one its content asks for.
+      const date = await dateInput.evaluate((el: HTMLInputElement) => {
+        const actual = el.offsetWidth;
+        el.style.cssText = 'width: max-content; min-width: max-content; flex: none';
+        const needed = el.offsetWidth;
+        el.style.cssText = '';
+        return { actual, needed };
+      });
+      expect(date.actual).toBeGreaterThanOrEqual(date.needed);
+
+      const overflowOf = (box: Locator) => box.evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(await overflowOf(select.locator('[data-slot="select-value"]'))).toBeLessThanOrEqual(0);
+      expect(await overflowOf(dialog)).toBeLessThanOrEqual(0);
+      // At 360px the readable date takes more than an equal share.
+      if (viewport.width >= PHONE_VIEWPORT.width) {
+        const selectWidth = await select.evaluate((el: HTMLElement) => el.offsetWidth);
+        expect(Math.abs(date.actual - selectWidth)).toBeLessThanOrEqual(1);
+      }
+    });
+  }
+
+  for (const viewport of [{ width: 360, height: 640 }, { width: 375, height: 667 }, { width: 1280, height: 500 }]) {
+    test(`the dialog fits ${String(viewport.width)}x${String(viewport.height)}, only the description scrolls`, async ({ page }) => {
+      const description = Array.from({ length: 60 }, (_, i) => `Zeile ${String(i + 1)}`).join('\n\n');
+      const id = await seedWithDue(page, 'Lang', '2099-01-15', QUADRANT.DO);
+      const response = await page.request.put(`/api/todos/${id}`, { data: { description } });
+      expect(response.ok()).toBe(true);
+      await page.setViewportSize(viewport);
+      await page.reload();
+      const dialog = await openCard(page, 'Lang');
+
+      const expectFits = async () => {
+        const overflow = await dialog.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]);
+        expect(overflow).toEqual([0, 0]);
+        await expect(dialog.getByRole('heading', { name: 'Aufgabe bearbeiten' })).toBeInViewport({ ratio: 1 });
+        await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeInViewport({ ratio: 1 });
+      };
+
+      const lastLine = dialog.getByText('Zeile 60', { exact: true });
+      await expect(lastLine).not.toBeInViewport();
+      await expectFits();
+      await lastLine.scrollIntoViewIfNeeded();
+      await expect(lastLine).toBeInViewport();
+      await expectFits();
+
+      await dialog.getByRole('radio', { name: 'Bearbeiten' }).click();
+      const source = dialog.locator('.cm-scroller');
+      await expect.poll(() => source.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+      await expectFits();
+    });
+  }
 });

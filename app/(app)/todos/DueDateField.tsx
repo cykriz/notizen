@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TODO_DUE_LABEL, dueDay } from '@/lib/todoDue';
+import { cn } from '@/lib/utils';
 
 const INPUT_ID = 'todo-due';
 // Without a maximum the browser accepts six-digit years, which are no ISO date.
@@ -27,6 +28,8 @@ export function DueDateField({ value, onChange }: DueDateFieldProps) {
   // Half-typed, so `value` is already '' while the field still shows segments.
   const [incomplete, setIncomplete] = useState(false);
 
+  const removable = value !== '' || incomplete;
+
   const handleRemove = () => {
     // React sees no change from '' to '', so the leftover segments need clearing by hand.
     if (inputRef.current !== null) {
@@ -38,7 +41,9 @@ export function DueDateField({ value, onChange }: DueDateFieldProps) {
   };
 
   return (
-    <div>
+    // The head start of basis-10 is the remove button plus its gap, so the date input itself
+    // ends up as wide as the flex-1 sibling next to this field.
+    <div className={cn('flex-1', { 'basis-10': removable })}>
       <Label className="mb-1.5" htmlFor={INPUT_ID}>
         {TODO_DUE_LABEL} (optional)
       </Label>
@@ -47,6 +52,8 @@ export function DueDateField({ value, onChange }: DueDateFieldProps) {
           ref={inputRef}
           id={INPUT_ID}
           type="date"
+          // Browsers let a date input shrink below its own date, so the floor is explicit.
+          className="min-w-max px-2"
           max={MAX_DATE}
           value={dueDay(value) ?? ''}
           onChange={(e) => {
@@ -54,7 +61,7 @@ export function DueDateField({ value, onChange }: DueDateFieldProps) {
             onChange(e.target.value);
           }}
         />
-        {(value !== '' || incomplete) && (
+        {removable && (
           <Button
             type="button"
             variant="ghost"
@@ -68,7 +75,7 @@ export function DueDateField({ value, onChange }: DueDateFieldProps) {
         )}
       </div>
       {value !== '' && dueDay(value) === null && (
-        <p className="mt-1 text-xs text-muted-foreground">Gespeicherter Wert „{value}“ ist kein lesbares Datum.</p>
+        <p className="mt-1 text-xs wrap-anywhere text-muted-foreground">Gespeicherter Wert „{value}“ ist kein lesbares Datum.</p>
       )}
     </div>
   );

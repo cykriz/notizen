@@ -94,9 +94,11 @@ export function TodoDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      {/* Everything stays visible: only the description gives way (the `min-h-0` chain down to it).
+          Scrolling is the fallback for screens too short even for its minimum height. */}
+      <DialogContent className="flex max-h-[90dvh] flex-col overflow-y-auto">
         <form
-          className="flex flex-col gap-4"
+          className="flex min-h-0 flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             handleSave();
@@ -106,7 +108,7 @@ export function TodoDialog({
             <DialogTitle>{isEdit ? 'Aufgabe bearbeiten' : 'Neue Aufgabe'}</DialogTitle>
           </DialogHeader>
 
-          <div className="flex flex-col gap-4">
+          <div className="flex min-h-0 flex-col gap-4">
             <Input
               placeholder="Titel…"
               value={title}
@@ -115,28 +117,30 @@ export function TodoDialog({
               }}
             />
             <TodoDescriptionField value={description} onChange={setDescription} notes={notes} />
-            <DueDateField value={dueDate} onChange={setDueDate} />
-            <div>
-              <Label className="mb-1.5" htmlFor="todo-quadrant">
-                Spalte
-              </Label>
-              <Select
-                value={quadrant}
-                onValueChange={(v) => {
-                  setQuadrant(v as TodoQuadrant);
-                }}
-              >
-                <SelectTrigger id="todo-quadrant" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {selectableColumns.map((c) => (
-                    <SelectItem key={c.key} value={c.key} disabled={c.key === TODO_COLUMN.DO && doBlocked}>
-                      {c.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="flex flex-wrap gap-x-2 gap-y-4">
+              <DueDateField value={dueDate} onChange={setDueDate} />
+              <div className="flex-1">
+                <Label className="mb-1.5" htmlFor="todo-quadrant">
+                  Spalte
+                </Label>
+                <Select
+                  value={quadrant}
+                  onValueChange={(v) => {
+                    setQuadrant(v as TodoQuadrant);
+                  }}
+                >
+                  <SelectTrigger id="todo-quadrant" className="w-full px-2">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {selectableColumns.map((c) => (
+                      <SelectItem key={c.key} value={c.key} disabled={c.key === TODO_COLUMN.DO && doBlocked}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
             <LinkedNotesField
@@ -158,18 +162,18 @@ export function TodoDialog({
                 Löschen
               </Button>
             )}
-            <div className="flex-1" />
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="ml-auto max-sm:px-2"
               onClick={() => {
                 onOpenChange(false);
               }}
             >
               {CANCEL_LABEL}
             </Button>
-            <Button type="submit" size="sm" disabled={saving || title.trim() === ''}>
+            <Button type="submit" size="sm" className="max-sm:px-2" disabled={saving || title.trim() === ''}>
               {saving && <Loader2 className="animate-spin" />}
               {isEdit ? 'Speichern' : CREATE_LABEL}
             </Button>
