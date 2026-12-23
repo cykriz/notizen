@@ -107,7 +107,9 @@ Used from here too, but inventoried elsewhere by path class:
 | DueDateField | `app/(app)/todos/DueDateField.tsx` — optional deadline: native date input plus a remove button; relies on the form's native validation for half-typed dates |
 | TodoDueBadge | `app/(app)/todos/TodoDueBadge.tsx` — the deadline on a card; red and worded when overdue, names an unreadable stored value instead of hiding it |
 | TodoDescriptionField | `app/(app)/todos/TodoDescriptionField.tsx` — description as a bounded `MarkdownEditor` with a preview/edit `ToggleGroup` |
-| TodoColumn | `app/(app)/todos/TodoColumn.tsx` — one board column |
+| TodoColumn | `app/(app)/todos/TodoColumn.tsx` — one board column; Eingang shows this week's rows, then the later sections |
+| TodoCardRows | `app/(app)/todos/TodoCardRows.tsx` — cards with their drop marker slots; the one card list of every column and section |
+| InboxLaterSection | `app/(app)/todos/InboxLaterSection.tsx` — collapsed group of far-off todos with its count; its drop slots never light up |
 | useTodoColumnDrop | `app/(app)/todos/useTodoColumnDrop.ts` — the column's drag & drop state machine (highlight ring, drop position, the write a drop implies), split out of TodoColumn |
 | todoColumnStyles | `app/(app)/todos/todoColumnStyles.ts` — `todoColumns` metadata + per-column token classes, split out of TodoColumn |
 | TodoCard | `app/(app)/todos/TodoCard.tsx` — individual todo card; carries the failed-sync badge, since todos have no sidebar folder to mark |

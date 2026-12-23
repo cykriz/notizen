@@ -1,6 +1,8 @@
 import { QUADRANT } from './constants';
 import { TODO_COLUMN, columnOf } from './todoColumns';
-import type { Todo, TodoQuadrant } from './types';
+import { dueDay } from './todoDue';
+import { TODO_SECTION, sectionOf } from './todoSections';
+import type { Todo, TodoQuadrant, TodoSectionKey } from './types';
 
 // The manual order of the "Eingang" column. Its own module rather than more entries
 // in lib/todoColumns.ts: that file owns the column model and the WIP rule, this one
@@ -35,13 +37,42 @@ export function compareInbox(a: Todo, b: Todo): number {
 
 /**
  * The open Eingang rows of `todos`, sorted — the one derivation of that sequence.
- * The board renders it and inboxDropRank reasons over it; two independent copies
+ * Everything that renders or ranks Eingang starts from it; two independent copies
  * would agree until one of them changed, and then drop rows a slot off.
  */
-export function inboxOf(todos: Todo[]): Todo[] {
+function inboxOf(todos: Todo[]): Todo[] {
   return todos
     .filter((t) => t.trashedAt === undefined && columnOf(t) === TODO_COLUMN.INBOX)
     .sort(compareInbox);
+}
+
+/** The deadline as a sortable day; '' never occurs in the groups sorted by it. */
+function sortDay(todo: Todo): string {
+  return dueDay(todo.dueDate ?? '') ?? '';
+}
+
+function byDeadline(a: Todo, b: Todo): number {
+  const byDay = sortDay(a).localeCompare(sortDay(b));
+  return byDay !== 0 ? byDay : compareInbox(a, b);
+}
+
+/**
+ * Eingang split into its groups. Only this week keeps the manual order; the groups further
+ * out run by deadline, so a rank would decide nothing there.
+ */
+export function inboxSections(todos: Todo[], today: string | null): Record<TodoSectionKey, Todo[]> {
+  const sections: Record<TodoSectionKey, Todo[]> = {
+    [TODO_SECTION.WEEK]: [],
+    [TODO_SECTION.MONTHS]: [],
+    [TODO_SECTION.LATER]: [],
+  };
+  for (const t of inboxOf(todos)) {
+    sections[sectionOf(t, today)].push(t);
+  }
+
+  sections[TODO_SECTION.MONTHS].sort(byDeadline);
+  sections[TODO_SECTION.LATER].sort(byDeadline);
+  return sections;
 }
 
 /** The rank for a todo appended to the bottom of Eingang. */
@@ -61,8 +92,9 @@ export function inboxRankFor(quadrant: TodoQuadrant, todos: Todo[]): { order?: n
 
 /**
  * The rank that places `movingId` directly above `beforeId` — `beforeId === null`
- * means "at the bottom". Returns `null` when the drop would land the row exactly
- * where it already sits, so the caller writes nothing.
+ * means "at the bottom" — among this week's rows, the only ones ordered by hand.
+ * Returns `null` when there is no rank to write: the drop would land the row exactly
+ * where it already sits, or its deadline puts it in a group further out.
  *
  * Takes `beforeId` rather than an index: an index expressed against the rendered list
  * (which still contains the dragged row) needs an off-by-one correction, and that
@@ -72,8 +104,18 @@ export function inboxRankFor(quadrant: TodoQuadrant, todos: Todo[]): { order?: n
  * ~50 halvings of one gap; should two ranks ever meet, compareInbox's id tiebreak
  * decides and the row sits one position off — nothing breaks.
  */
-export function inboxDropRank(todos: Todo[], beforeId: string | null, movingId: string): number | null {
-  const inbox = inboxOf(todos);
+export function inboxDropRank(
+  todos: Todo[],
+  beforeId: string | null,
+  movingId: string,
+  today: string | null,
+): number | null {
+  const moving = todos.find((t) => t.id === movingId);
+  if (moving !== undefined && sectionOf(moving, today) !== TODO_SECTION.WEEK) {
+    return null;
+  }
+
+  const inbox = inboxSections(todos, today)[TODO_SECTION.WEEK];
 
   // Already there? `current !== -1` guards the cross-column case: a todo dragged in
   // from Erledigen is not in this column yet, so it can never be a no-op. Anchoring on

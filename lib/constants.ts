@@ -149,7 +149,7 @@ export type TodoQuadrant = (typeof QUADRANT)[keyof typeof QUADRANT];
 
 export const QUADRANT_KEYS = Object.values(QUADRANT);
 
-// From this many open entries on, the inbox tile shows a (purely derived, never
+// From this many of this week's entries on (lib/todoSections.ts), the inbox tile shows a (purely derived, never
 // persisted) nudge to sort — i.e. that the weekly ritual is overdue.
 export const INBOX_SORT_THRESHOLD = 10;
 export const INBOX_SORT_HINT = 'Zeit zu sortieren';

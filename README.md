@@ -15,7 +15,8 @@ Built with Next.js, shadcn/ui, and Bun. Designed for deployment on Synology NAS 
 - Note pinning — pinned notes show as quick-open tiles on the notes overview
 - Three-column personal kanban: "Eingang" (capture), "Erledigen" (hard limit of 3), "Erledigt"
 - Optional deadline per todo — shown on the card, highlighted once it has passed
-- Drag & drop todos between columns, and manual ordering inside "Eingang"
+- Drag & drop todos between columns, and manual ordering inside "Eingang" → "Diese Woche"
+- "Eingang" grouped by deadline: "Diese Woche" (next 7 days, overdue, undated), and collapsed "Nächste Monate" (up to 6 months) and "Später"
 - Quick-add input in each column
 - Command palette (Cmd+P) — search notes by title or tag, jump to tasks; type `@` to search tags and jump to a folder in the sidebar; create a note or a missing tag straight from the query
 - Global keyboard shortcuts (palette, new item, sidebar, view switch, preview) — the full list lives in `lib/globalShortcuts.ts`

@@ -23,6 +23,8 @@ interface UseTodoColumnDropArgs {
   blocked: boolean;
   /** The todo currently being dragged, board-wide — null when nothing is. */
   draggingId: string | null;
+  /** Decides which Eingang rows are manually ordered; `null` while unknown. */
+  today: string | null;
   updateTodo: (id: string, input: UpdateTodoInput) => Promise<void>;
 }
 
@@ -39,6 +41,7 @@ export function useTodoColumnDrop({
   allTodos,
   blocked,
   draggingId,
+  today,
   updateTodo,
 }: UseTodoColumnDropArgs) {
   const [isDragTarget, setIsDragTarget] = useState(false);
@@ -106,9 +109,9 @@ export function useTodoColumnDrop({
       return;
     }
 
-    const order = inboxDropRank(allTodos, beforeId, todoId);
+    const order = inboxDropRank(allTodos, beforeId, todoId, today);
     if (isReorder) {
-      // null means the row already sits there, so there is nothing to write.
+      // null means there is no position to write — see inboxDropRank.
       if (order !== null) {
         void updateTodo(todoId, { order }).catch(console.error);
       }
@@ -116,8 +119,8 @@ export function useTodoColumnDrop({
       return;
     }
 
-    // A row arriving from another column is not in this column's list yet, so the rank
-    // is never null here — the guard is kept so a future caller cannot write `null`.
+    // null here means a deadline further out: the row changes column and its group
+    // orders it by that deadline, so there is no rank to write.
     void updateTodo(todoId, { ...patchForColumn(columnKey), ...(order !== null && { order }) })
       .catch(console.error);
   };
@@ -134,7 +137,7 @@ export function useTodoColumnDrop({
    * one there would be a lie. Same call the drop handler makes.
    */
   const litSlot = sortable && isDragTarget && draggingId !== null
-    && inboxDropRank(allTodos, dropBeforeId, draggingId) !== null
+    && inboxDropRank(allTodos, dropBeforeId, draggingId, today) !== null
     ? dropBeforeId
     : NO_SLOT;
   const marks = (id: string | null) => litSlot !== NO_SLOT && litSlot === id;

@@ -1,14 +1,16 @@
 'use client';
 
-import { Fragment, memo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ListFilter, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { TodoCard } from './TodoCard';
+import { InboxLaterSection } from './InboxLaterSection';
+import { TodoCardRows, type TodoCardListProps } from './TodoCardRows';
 import { useTodoColumnDrop } from './useTodoColumnDrop';
 import { useData } from '../dataContext';
+import { useToday } from '@/hooks/useToday';
 import { INBOX_SORT_HINT, INBOX_SORT_THRESHOLD } from '@/lib/constants';
 import {
   ADD_DETAILED_LABEL,
@@ -18,37 +20,36 @@ import {
   canEnterDo,
   quadrantOf,
 } from '@/lib/todoColumns';
-import { inboxRankFor } from '@/lib/todoOrder';
-import type { NoteSummary, TodoColumnKey } from '@/lib/types';
-import type { Todo } from '@/lib/fsTodos';
-import { TODO_DROP_MARKER, type TodoColumnCardMeta } from './todoColumnStyles';
+import { inboxRankFor, inboxSections } from '@/lib/todoOrder';
+import { TODO_SECTION, TODO_SECTION_LABEL } from '@/lib/todoSections';
+import type { TodoColumnKey } from '@/lib/types';
+import type { TodoColumnCardMeta } from './todoColumnStyles';
 
-interface TodoColumnProps {
+const LATER_SECTIONS = [TODO_SECTION.MONTHS, TODO_SECTION.LATER];
+
+interface TodoColumnProps extends TodoCardListProps {
   meta: TodoColumnCardMeta;
-  todos: Todo[];
   onAdd: (column: TodoColumnKey, title?: string) => void;
-  onEdit: (todo: Todo) => void;
-  notes: NoteSummary[];
-  /** Ids whose sync has permanently failed — rendered as a badge on the card. */
-  failedIds: ReadonlySet<string>;
-  /** The todo currently being dragged, board-wide. */
-  draggingId: string | null;
-  onDraggingChange: (id: string | null) => void;
 }
 
 export const TodoColumn = memo(function TodoColumn({
   meta,
-  todos,
   onAdd,
-  onEdit,
-  notes,
-  failedIds,
-  draggingId,
-  onDraggingChange,
+  ...list
 }: TodoColumnProps) {
+  const { todos, draggingId } = list;
   const { todos: allTodos, createTodo, updateTodo, deleteTodo } = useData();
   const isDone = meta.key === TODO_COLUMN.DONE;
-  const showSortHint = meta.key === TODO_COLUMN.INBOX && todos.length >= INBOX_SORT_THRESHOLD;
+  // Here and not deeper: a closed section unmounts its content, and the clock with it.
+  const today = useToday();
+  const sections = useMemo(
+    () => (meta.key === TODO_COLUMN.INBOX ? inboxSections(todos, today) : null),
+    [meta.key, todos, today],
+  );
+  const rows = sections?.[TODO_SECTION.WEEK] ?? todos;
+  const hasLater = rows.length < todos.length;
+  // Only this week's rows: the groups further out sort themselves.
+  const showSortHint = sections !== null && rows.length >= INBOX_SORT_THRESHOLD;
   // Blocked only for the Erledigen column, and only for todos not already in it.
   const blocked = meta.key === TODO_COLUMN.DO && !canEnterDo(allTodos);
   const [inputValue, setInputValue] = useState('');
@@ -58,6 +59,7 @@ export const TodoColumn = memo(function TodoColumn({
     allTodos,
     blocked,
     draggingId,
+    today,
     updateTodo,
   });
 
@@ -141,25 +143,17 @@ export const TodoColumn = memo(function TodoColumn({
           }
         }}
       >
-        {todos.length === 0 && <p className="py-4 text-center text-xs text-muted-foreground">Keine Aufgaben</p>}
-        {todos.map((t, i) => (
-          <Fragment key={t.id}>
-            <div className={cn(TODO_DROP_MARKER, { 'bg-primary': marks(t.id) })} />
-            <TodoCard
-              todo={t}
-              onEdit={onEdit}
-              notes={notes}
-              syncFailed={failedIds.has(t.id)}
-              nextId={todos[i + 1]?.id ?? null}
-              onDropBefore={sortable ? onDropBefore : undefined}
-              isDragging={draggingId === t.id}
-              onDraggingChange={onDraggingChange}
-            />
-          </Fragment>
+        {hasLater && (
+          <p className="flex px-2.5 pt-1 text-xs font-medium text-muted-foreground">
+            <span>{TODO_SECTION_LABEL[TODO_SECTION.WEEK]}</span>
+            <span className="ml-auto tabular-nums">{rows.length}</span>
+          </p>
+        )}
+        {rows.length === 0 && <p className="py-4 text-center text-xs text-muted-foreground">Keine Aufgaben</p>}
+        <TodoCardRows {...list} todos={rows} marks={marks} onDropBefore={sortable ? onDropBefore : undefined} />
+        {sections !== null && LATER_SECTIONS.map((key) => (
+          <InboxLaterSection key={key} section={key} {...list} todos={sections[key]} />
         ))}
-        {/* The bottom slot. Unconditional, so a drag into an EMPTY Eingang also gets an
-            insertion point. */}
-        <div className={cn(TODO_DROP_MARKER, { 'bg-primary': marks(null) })} />
       </CardContent>
       {!isDone && (
         <div className="flex items-center gap-1 border-t px-2 py-1">

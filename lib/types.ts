@@ -38,6 +38,9 @@ import type { TodoColumnKey } from './todoColumns';
 import type { DOCUMENTS_STATUS, PAPERLESS_VARIANT } from './paperlessConstants';
 export type { TodoColumnKey };
 
+// And for TodoSectionKey, derived from TODO_SECTION in lib/todoSections.ts.
+export type { TodoSectionKey } from './todoSections';
+
 export type SyncEntityType = 'note' | 'todo';
 export type SyncAction = 'create' | 'update' | 'delete';
 

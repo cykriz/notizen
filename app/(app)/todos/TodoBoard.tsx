@@ -8,7 +8,6 @@ import { useFailedEntityIds } from '../useFailedEntityIds';
 import { useGlobalShortcut } from '@/hooks/useGlobalShortcut';
 import { QUADRANT, SYNC_ENTITY } from '@/lib/constants';
 import { TODO_COLUMN, columnOf, quadrantOf } from '@/lib/todoColumns';
-import { inboxOf } from '@/lib/todoOrder';
 import { SHORTCUT } from '@/lib/globalShortcuts';
 import type { Todo, TodoQuadrant } from '@/lib/fsTodos';
 import type { NoteSummary, TodoColumnKey } from '@/lib/types';
@@ -47,10 +46,8 @@ export function TodoBoard({ todos, notes }: TodoBoardProps) {
     for (const t of todos) {
       map[columnOf(t)].push(t);
     }
-    // Only Eingang is manually ordered; the other two keep the updatedAt-desc order
-    // listTodos delivered. inboxOf rather than a local sort, so the sequence rendered
-    // here and the one inboxDropRank measures against are the same derivation.
-    map[TODO_COLUMN.INBOX] = inboxOf(todos);
+    // Buckets only: the updatedAt-desc order listTodos delivered stands, except in
+    // Eingang, which TodoColumn orders through inboxSections.
     return map;
   }, [todos]);
 

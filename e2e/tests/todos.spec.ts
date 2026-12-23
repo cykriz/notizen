@@ -9,7 +9,8 @@ import {
   TODO_COLUMN_META,
 } from '../../lib/todoColumns';
 import { QUADRANT } from '../../lib/constants';
-import type { TodoQuadrant } from '../../lib/types';
+import { TODO_SECTION, TODO_SECTION_LABEL } from '../../lib/todoSections';
+import type { TodoQuadrant, TodoSectionKey } from '../../lib/types';
 
 const [INBOX_META, DO_META, DONE_META] = TODO_COLUMN_META;
 
@@ -214,6 +215,17 @@ function card(page: Page, title: string) {
   return page.locator('[data-todo-id]').filter({ hasText: title });
 }
 
+function sectionTrigger(page: Page, section: TodoSectionKey) {
+  return column(page, INBOX_META.label).getByRole('button', { name: TODO_SECTION_LABEL[section] });
+}
+
+/** Far-off todos start hidden in a closed section, again after every load. */
+async function openSection(page: Page, section: TodoSectionKey): Promise<void> {
+  const trigger = sectionTrigger(page, section);
+  await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+}
+
 async function openCard(page: Page, title: string) {
   await card(page, title).click();
   const dialog = page.getByRole('dialog');
@@ -250,8 +262,10 @@ test.describe('Todo deadline', () => {
     await dialog.getByPlaceholder('Titel…').fill('Steuer');
     await dialog.getByLabel('Frist (optional)').fill('2099-01-15');
     await save(page);
+    await openSection(page, TODO_SECTION.LATER);
     await expect(card(page, 'Steuer').getByText('15.01.2099', { exact: true })).toBeVisible();
     await page.reload();
+    await openSection(page, TODO_SECTION.LATER);
     await expect(card(page, 'Steuer').getByText('15.01.2099', { exact: true })).toBeVisible();
 
     await openCard(page, 'Steuer');
@@ -276,6 +290,7 @@ test.describe('Todo deadline', () => {
   test('a half-typed date is not saved as removed', async ({ page }) => {
     const id = await seedWithDue(page, 'Halb', '2099-01-15');
     await page.reload();
+    await openSection(page, TODO_SECTION.LATER);
     const dialog = await openCard(page, 'Halb');
     // Chromium focuses the first segment; Backspace empties just that one.
     await dialog.getByLabel('Frist (optional)').focus();
@@ -297,6 +312,7 @@ test.describe('Todo deadline', () => {
     const stampId = await seedWithDue(page, 'Stempel', timestamp);
     const oddId = await seedWithDue(page, 'Kaputt', 'irgendwann');
     await page.reload();
+    await openSection(page, TODO_SECTION.LATER);
     // 23:30Z is already the next day in Berlin.
     await expect(card(page, 'Stempel').getByText('16.01.2099', { exact: true })).toBeVisible();
     await expect(card(page, 'Kaputt').getByText('Frist unlesbar')).toBeVisible();
@@ -332,6 +348,7 @@ test.describe('Todo deadline', () => {
   test('a deadline set offline syncs once back online', async ({ page }) => {
     const id = await seedWithDue(page, 'Unterwegs', '2099-01-15');
     await page.reload();
+    await openSection(page, TODO_SECTION.LATER);
     await expect(card(page, 'Unterwegs')).toBeVisible();
     await goOffline(page);
 
@@ -447,4 +464,87 @@ test.describe('Todo deadline', () => {
     await expect(dialog.getByRole('heading', { name: 'Aufgabe bearbeiten' })).toBeInViewport({ ratio: 1 });
     await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeInViewport({ ratio: 1 });
   });
+});
+
+test.describe('Eingang sections', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/todos');
+    await deleteAllTodos(page);
+    // Noon in Berlin; every deadline below is relative to this day.
+    await page.clock.install({ time: new Date('2099-06-10T10:00:00Z') });
+  });
+
+  test('far-off todos start closed with a count and run by deadline', async ({ page }) => {
+    await seedWithDue(page, 'Bald', '2099-06-17');
+    await seedWithDue(page, 'Herbst', '2099-10-01');
+    await seedWithDue(page, 'Sommer', '2099-07-01');
+    await seedWithDue(page, 'Irgendwann', '2100-10-01');
+    await page.goto('/todos');
+
+    await expect(sectionTrigger(page, TODO_SECTION.MONTHS)).toContainText('2');
+    await expect(sectionTrigger(page, TODO_SECTION.LATER)).toContainText('1');
+    await expect(inboxCards(page)).toHaveText([/Bald/]);
+
+    // A new todo without a deadline must not vanish into a closed section.
+    await addToInbox(page, 'Spontan');
+    await expect(inboxCards(page)).toHaveText([/Bald/, /Spontan/]);
+
+    await openSection(page, TODO_SECTION.MONTHS);
+    await openSection(page, TODO_SECTION.LATER);
+    await expect(inboxCards(page)).toHaveText([/Bald/, /Spontan/, /Sommer/, /Herbst/, /Irgendwann/]);
+  });
+
+  test('without far-off todos there are no section headings', async ({ page }) => {
+    await seedWithDue(page, 'Bald', '2099-06-17');
+    await page.goto('/todos');
+    await expect(card(page, 'Bald')).toBeVisible();
+    for (const label of Object.values(TODO_SECTION_LABEL)) {
+      await expect(page.getByText(label, { exact: true })).toHaveCount(0);
+    }
+  });
+
+  test('an idle board moves a todo up once it is seven days away', async ({ page }) => {
+    await seedWithDue(page, 'Rutscht', '2099-06-18');
+    await page.goto('/todos');
+    await expect(sectionTrigger(page, TODO_SECTION.MONTHS)).toBeVisible();
+    await expect(card(page, 'Rutscht')).toHaveCount(0);
+    await expect(column(page, INBOX_META.label).getByText('Keine Aufgaben')).toBeVisible();
+
+    await page.clock.fastForward('13:00:00');
+    await expect(card(page, 'Rutscht')).toBeVisible();
+    await expect(sectionTrigger(page, TODO_SECTION.MONTHS)).toHaveCount(0);
+  });
+
+  for (const viewport of [PHONE_VIEWPORT, { width: 1280, height: 720 }]) {
+    test(`section heading and cards line up at ${String(viewport.width)}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      for (const [title, due] of [['A1', '2099-06-11'], ['A2', '2099-06-12'], ['B1', '2099-08-01'], ['B2', '2099-08-02']]) {
+        await seedWithDue(page, title, due);
+      }
+      await page.goto('/todos');
+      await openSection(page, TODO_SECTION.MONTHS);
+      await expect(inboxCards(page)).toHaveCount(4);
+
+      const trigger = sectionTrigger(page, TODO_SECTION.MONTHS);
+      const frame = await boxOf(trigger);
+      const label = await boxOf(trigger.getByText(TODO_SECTION_LABEL[TODO_SECTION.MONTHS]));
+      const count = await boxOf(trigger.getByText('2', { exact: true }));
+      const chevron = await boxOf(trigger.locator('svg'));
+      const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+      expect(Math.abs(middle(chevron) - middle(label))).toBeLessThanOrEqual(2);
+      expect(Math.abs(middle(count) - middle(label))).toBeLessThanOrEqual(2);
+      expect(chevron.x + chevron.width).toBeLessThanOrEqual(label.x);
+      expect(frame.x + frame.width - (count.x + count.width)).toBeLessThanOrEqual(12);
+
+      const weekHeading = column(page, INBOX_META.label).locator('p').filter({ hasText: TODO_SECTION_LABEL[TODO_SECTION.WEEK] });
+      const weekLabel = await boxOf(weekHeading.getByText(TODO_SECTION_LABEL[TODO_SECTION.WEEK], { exact: true }));
+      const weekCount = await boxOf(weekHeading.getByText('2', { exact: true }));
+      expect(Math.abs(middle(weekCount) - middle(weekLabel))).toBeLessThanOrEqual(2);
+      expect(Math.abs(weekCount.x + weekCount.width - (count.x + count.width))).toBeLessThanOrEqual(1);
+
+      const [a1, a2, b1, b2] = await Promise.all([0, 1, 2, 3].map((i) => boxOf(inboxCards(page).nth(i))));
+      expect(Math.abs(frame.width - a1.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs((b2.y - b1.y - b1.height) - (a2.y - a1.y - a1.height))).toBeLessThanOrEqual(1);
+    });
+  }
 });
