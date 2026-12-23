@@ -28,9 +28,18 @@ checks
 # (.github/workflows/ci.yml) and gates the deploy. Run it locally with `bun run test:e2e`.
 
 # Code review last: it is the only check that costs tokens, so a failing check aborts before it.
-# Skipped when the working tree is already reviewed; otherwise the open Claude Code session reviews
-# what is new since the last review, fixes it in the working tree (unstaged — the commit holds exactly
-# what you staged), and this commit waits (scripts/review-stamp.ts).
+# The gate first adds fixes of earlier reviews to this commit, and passes when the working tree is
+# already reviewed; otherwise the open Claude Code session reviews
+# what is new since the last review and fixes it in the working tree while this commit waits; the gate
+# then adds the fixes to this commit (scripts/review-stamp.ts).
 echo "=== Pre-commit: code review (only what is not reviewed yet) ==="
+staged_before=$(git write-tree)
 bun "$(dirname "$0")/../review-stamp.ts" gate
+
+# The checks above ran before the fixes existed.
+if [ "$(git write-tree)" != "$staged_before" ]; then
+  echo "=== Pre-commit: review fixes added to this commit, checking again ==="
+  checks
+fi
+
 echo "=== All checks passed ==="

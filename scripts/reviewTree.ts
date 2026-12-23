@@ -24,6 +24,7 @@ export const FILES = {
   pending: 'review-pending', // listener → finalize: the review this turn has to finish
   result: 'review-result', // finalize → pre-commit: pass or block
   firstDone: 'review-first-done', // finalize: HEAD at which the post-implementation review ran
+  fixes: 'review-fixes', // finalize → pre-commit: fixes no commit has picked up yet
 } as const;
 
 /**
@@ -61,10 +62,9 @@ export function readStamp(): string | null {
 
 export const writeStamp = (tree: string) => git(['update-ref', STAMP_REF, tree]);
 
-const lines = (text: string) => text.split('\n').filter(Boolean);
-
-/** Paths that differ between two trees. */
-export const changedPaths = (from: string, to: string) => lines(git(['diff', '--name-only', from, to]));
+/** Paths that differ between two trees; a moved file counts as both its old and its new path. */
+export const changedPaths = (from: string, to: string) =>
+  git(['diff', '--name-only', '--no-renames', '-z', from, to]).split('\0').filter(Boolean);
 
 /** Status line the woken session ends its review turn with (CLAUDE.md § "Code Review (automatic)"). */
 export type ReviewStatus = { kind: 'clean' | 'fixed' } | { kind: 'open'; count: number };

@@ -5,11 +5,13 @@
  *                             idle session with the review instruction (exit 2)
  *   review-stamp.ts finalize  `Stop` hook: after the woken turn, stamps the tree and answers pre-commit;
  *                             with no review pending, requests the one post-implementation review (exit 2)
- *   review-stamp.ts gate      pre-commit: pass when the working tree is stamped, else request the review
- *                             from the session and wait. Exit 0 pass, 1 block. Fixes stay unstaged
+ *   review-stamp.ts gate      pre-commit: add the fixes of earlier reviews to the commit; pass when the
+ *                             working tree is stamped, else request the review from the session, wait and
+ *                             add its fixes, too. Exit 0 pass, 1 block
  */
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'fs';
 
+import { recordFix, stageRecordedFixes } from './reviewFixes';
 import {
   FILES, git, gitPath, headCommit, listenerAlive, parseReviewStatus, readStamp, treeHash, unreviewedPaths,
   wakeMessage, writeStamp,
@@ -18,7 +20,7 @@ import {
 interface HookInput { agent_id?: string; last_assistant_message?: string }
 interface Result { pass: boolean; message: string }
 
-const POLL_MS = 2000;
+const POLL_MS = Number(process.env.REVIEW_POLL_MS ?? 2000); // the tests shorten it
 const GATE_WAIT_MS = 15 * 60 * 1000;
 
 // Written aside and renamed into place, so a polling reader never sees a half-written file.
@@ -104,18 +106,45 @@ function finalize(input: HookInput): number {
     return 0;
   }
 
+  const reviewed = readFileSync(gitPath(FILES.pending), 'utf8');
   remove(FILES.pending);
   write(FILES.firstDone, headCommit() ?? '');
 
   // Fixes made in this turn are stamped with it: they never trigger another review.
-  writeStamp(treeHash());
+  const fixed = treeHash();
+  writeStamp(fixed);
+  // Before the answer: the polling gate reads the record as soon as the result exists.
+  if (status.kind !== 'clean' && reviewed !== fixed) {
+    recordFix(reviewed, fixed);
+  }
+
   answer(status.kind === 'open'
     ? { pass: false, message: `${String(status.count)} finding(s) need your decision — see Claude Code, then commit again.` }
     : { pass: true, message: `Review ${status.kind}.` });
   return 0;
 }
 
+/** The fixes belong to the commit that was reviewed. Returns the exit code: 1 when some do not go in. */
+function addFixes(live: boolean): number {
+  const { leftOut, errors } = stageRecordedFixes(live);
+  if (leftOut.length > 0) {
+    console.warn(`Review fixes not in this commit, because they are not staged: ${leftOut.join(', ')}`);
+  }
+
+  if (errors.length > 0) {
+    console.error([...errors, 'Stage what belongs in, then commit again — the other review fixes are added by themselves.'].join('\n'));
+    return 1;
+  }
+
+  return 0;
+}
+
 function gate(): number {
+  // Fixes of an earlier review: made after the user staged, or by one that blocked the last attempt.
+  if (addFixes(false) === 1) {
+    return 1;
+  }
+
   if (readStamp() === treeHash()) {
     return 0;
   }
@@ -142,12 +171,7 @@ function gate(): number {
   const result = JSON.parse(readFileSync(gitPath(FILES.result), 'utf8')) as Result;
   remove(FILES.result);
   console.warn(result.message);
-  if (!result.pass) {
-    return 1;
-  }
-
-  // Fixes stay unstaged: the commit holds exactly what the user staged, the fixes are a commit of their own.
-  return 0;
+  return result.pass ? addFixes(true) : 1;
 }
 
 const [command] = process.argv.slice(2) as [string?];

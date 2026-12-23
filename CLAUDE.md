@@ -40,7 +40,10 @@ review" message and the commit waits. In both cases, in that turn:
    what is new since the last review, so nothing is reviewed twice. How to call it, and the fallback
    when it does not resolve, live in `.claude/commands/review.md` (it also serves a manual `/review`).
 2. Triage (below), weighing what this chat decided on purpose. Fix confirmed findings in the working
-   tree; never stage or commit — fixes stay unstaged, the user commits them separately.
+   tree; never stage or commit yourself — the pre-commit hook adds the fixes of either review to the
+   commit (`scripts/reviewFixes.ts`): only the fix hunks, and only in files the commit contains. It names
+   fixes in files left unstaged, and blocks once when a fix does not apply or a commit review touched a file
+   outside the reviewed changes.
 3. End the reply with one status line: `REVIEW: clean`, `REVIEW: fixed`, or `REVIEW: open <n>` for
    findings only the user can decide (those block the commit). Until that line comes the commit
    keeps waiting — a turn without it (e.g. while the subagent runs) changes nothing; after 15 minutes
