@@ -94,9 +94,9 @@ export function TodoDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* Everything stays visible: only the description gives way (the `min-h-0` chain down to it).
-          Scrolling is the fallback for screens too short even for its minimum height. */}
-      <DialogContent className="flex max-h-[90dvh] flex-col overflow-y-auto">
+      {/* Everything stays visible: only the description gives way, down to its minimum height.
+          On screens too short even for that the fields scroll between title and buttons. */}
+      <DialogContent className="flex max-h-[90dvh] flex-col">
         <form
           className="flex min-h-0 flex-col gap-4"
           onSubmit={(e) => {
@@ -108,8 +108,10 @@ export function TodoDialog({
             <DialogTitle>{isEdit ? 'Aufgabe bearbeiten' : 'Neue Aufgabe'}</DialogTitle>
           </DialogHeader>
 
-          <div className="flex min-h-0 flex-col gap-4">
+          {/* The margin/padding pair keeps focus rings clear of the scroll clipping. */}
+          <div data-slot="todo-fields" className="-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1">
             <Input
+              className="shrink-0"
               placeholder="Titel…"
               value={title}
               onChange={(e) => {
@@ -155,7 +157,7 @@ export function TodoDialog({
             />
           </div>
 
-          <DialogFooter className="flex-row gap-2">
+          <DialogFooter className="flex-row gap-1.5 sm:gap-2">
             {isEdit && (
               <Button type="button" variant="destructive" size="sm" onClick={handleDelete} disabled={deleting}>
                 {deleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
@@ -166,14 +168,14 @@ export function TodoDialog({
               type="button"
               variant="outline"
               size="sm"
-              className="ml-auto max-sm:px-2"
+              className="ml-auto max-sm:px-1.5"
               onClick={() => {
                 onOpenChange(false);
               }}
             >
               {CANCEL_LABEL}
             </Button>
-            <Button type="submit" size="sm" className="max-sm:px-2" disabled={saving || title.trim() === ''}>
+            <Button type="submit" size="sm" className="max-sm:px-1.5" disabled={saving || title.trim() === ''}>
               {saving && <Loader2 className="animate-spin" />}
               {isEdit ? 'Speichern' : CREATE_LABEL}
             </Button>

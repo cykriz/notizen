@@ -23,7 +23,7 @@ export function TodoDescriptionField({ value, onChange, notes }: TodoDescription
   const [mode, setMode] = useState<PreviewMode>(() => previewModeFor(value));
 
   return (
-    <div className="flex min-h-0 flex-col gap-1.5">
+    <div className="flex min-h-34 flex-col gap-1.5">
       <div className="flex items-center justify-between">
         <Label>Beschreibung</Label>
         <ToggleGroup
@@ -46,7 +46,7 @@ export function TodoDescriptionField({ value, onChange, notes }: TodoDescription
       </div>
       {/* Shrinks below its preferred height so the dialog fits the screen; CodeMirror and the
           preview scroll inside it. */}
-      <div className="todo-description flex h-64 min-h-24 flex-col overflow-hidden rounded-md border">
+      <div className="todo-description flex h-64 flex-col overflow-hidden rounded-md border">
         <MarkdownEditor
           value={value}
           onChange={onChange}

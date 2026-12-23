@@ -381,6 +381,10 @@ test.describe('Todo deadline', () => {
       const overflowOf = (box: Locator) => box.evaluate((el) => el.scrollWidth - el.clientWidth);
       expect(await overflowOf(select.locator('[data-slot="select-value"]'))).toBeLessThanOrEqual(0);
       expect(await overflowOf(dialog)).toBeLessThanOrEqual(0);
+      expect(await overflowOf(dialog.locator('[data-slot="todo-fields"]'))).toBeLessThanOrEqual(0);
+      const title = await boxOf(dialog.getByPlaceholder('Titel…'));
+      const saveButton = await boxOf(dialog.getByRole('button', { name: 'Speichern' }));
+      expect(saveButton.x + saveButton.width).toBeLessThanOrEqual(title.x + title.width + 1);
       // At 360px the readable date takes more than an equal share.
       if (viewport.width >= PHONE_VIEWPORT.width) {
         const selectWidth = await select.evaluate((el: HTMLElement) => el.offsetWidth);
@@ -389,7 +393,7 @@ test.describe('Todo deadline', () => {
     });
   }
 
-  for (const viewport of [{ width: 360, height: 640 }, { width: 375, height: 667 }, { width: 1280, height: 500 }]) {
+  for (const viewport of [{ width: 360, height: 640 }, { width: 375, height: 667 }, { width: 1280, height: 540 }]) {
     test(`the dialog fits ${String(viewport.width)}x${String(viewport.height)}, only the description scrolls`, async ({ page }) => {
       const description = Array.from({ length: 60 }, (_, i) => `Zeile ${String(i + 1)}`).join('\n\n');
       const id = await seedWithDue(page, 'Lang', '2099-01-15', QUADRANT.DO);
@@ -400,8 +404,10 @@ test.describe('Todo deadline', () => {
       const dialog = await openCard(page, 'Lang');
 
       const expectFits = async () => {
-        const overflow = await dialog.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]);
-        expect(overflow).toEqual([0, 0]);
+        for (const box of [dialog, dialog.locator('[data-slot="todo-fields"]')]) {
+          const overflow = await box.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]);
+          expect(overflow).toEqual([0, 0]);
+        }
         await expect(dialog.getByRole('heading', { name: 'Aufgabe bearbeiten' })).toBeInViewport({ ratio: 1 });
         await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeInViewport({ ratio: 1 });
       };
@@ -419,4 +425,26 @@ test.describe('Todo deadline', () => {
       await expectFits();
     });
   }
+
+  test('on a landscape phone the fields scroll without overlapping, title and buttons stay', async ({ page }) => {
+    const id = await seedWithDue(page, 'Quer', '2099-01-15', QUADRANT.DO);
+    // Unknown ids still render as badges, which is all the height needs.
+    const linkedNoteIds = Array.from({ length: 12 }, () => crypto.randomUUID());
+    const response = await page.request.put(`/api/todos/${id}`, { data: { linkedNoteIds } });
+    expect(response.ok()).toBe(true);
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.reload();
+    const dialog = await openCard(page, 'Quer');
+    await expect(dialog.getByText('Unbekannte Notiz')).toHaveCount(linkedNoteIds.length);
+
+    const description = await boxOf(dialog.locator('.todo-description'));
+    const label = await boxOf(dialog.getByText('Frist (optional)'));
+    expect(description.height).toBeGreaterThan(80);
+    expect(description.y + description.height).toBeLessThanOrEqual(label.y);
+
+    await dialog.getByText('Unbekannte Notiz').last().scrollIntoViewIfNeeded();
+    await expect(dialog.getByText('Unbekannte Notiz').last()).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole('heading', { name: 'Aufgabe bearbeiten' })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeInViewport({ ratio: 1 });
+  });
 });
