@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './fixtures';
 import {
   TAG_BREADCRUMB_TO_ROOT_LABEL,
   TAG_BREADCRUMB_UP_LABEL,
@@ -109,8 +109,8 @@ test.describe('Tag breadcrumb', () => {
   // Regression: the row used to show the last two segments and let flexbox split the
   // shortfall between them, so on a deep path BOTH were ellipsized — the current
   // folder included. The absent ancestor buttons prove the prefix moved into the menu;
-  // whether the leaf then fits uncut depends on the system font, so only the one-line
-  // layout is asserted.
+  // whether the leaf then fits uncut depends on the user's system font, not on the one
+  // pinned here, so only the one-line layout is asserted.
   test('a deeply nested path collapses its prefix into the menu', async ({ page }) => {
     await createNoteWithTag(page, 'Tiefe Notiz', 'Inhalt.', DEEP_TAG);
 

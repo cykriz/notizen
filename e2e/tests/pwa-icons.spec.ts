@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from '@playwright/test';
+import { test, expect, type APIRequestContext } from './fixtures';
 
 // "Add to Home Screen" happens before login: iOS fetches the touch icon and the
 // manifest icons without a session cookie. Any icon the proxy does not let through

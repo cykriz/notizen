@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 import { createNote, deleteAllNotes, noteIdFromUrl, waitForSave, watchForHydrationErrors } from './helpers';
 
 const NOTE_TITLE = 'Notiz mit Anhangsliste';

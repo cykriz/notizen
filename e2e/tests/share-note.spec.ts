@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 import fs from 'fs/promises';
 import path from 'path';
 import { TEST_NOTES_ROOT } from '../playwright.config';

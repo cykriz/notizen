@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { NOTE_ROW_MENU_LABEL } from '../../lib/noteRowConstants';
 import { createNote, deleteAllNotes, goOffline, goOnline, noteIdFromUrl } from './helpers';
 

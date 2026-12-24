@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 import { PHONE_VIEWPORT, deleteAllNotes, deleteAllTodos, apiCreate, goOffline, goOnline, waitForAppHydrated } from './helpers';
 import { QUADRANT } from '../../lib/constants';
 

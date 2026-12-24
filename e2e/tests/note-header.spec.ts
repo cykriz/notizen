@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { NOTE_FONT_SIZE_LABEL, NOTE_FONT_SIZES } from '../../lib/noteFontConstants';
 import { READ_ALOUD_START_LABEL } from '../../lib/ttsConstants';
 import { COPY_MARKDOWN_LABEL, COPY_TITLE_LABEL, OUTLINE_LABEL, PREVIEW_LABEL } from '../../lib/noteHeaderConstants';

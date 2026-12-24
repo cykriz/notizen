@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { apiCreate, deleteAllNotes } from './helpers';
 
 // Next.js buffers proxied request bodies and caps them at 10 MB by default; above the cap it

@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './fixtures';
 import { NEW_FOLDER_LABEL } from '../../lib/constants';
 import { TAG_BREADCRUMB_TO_ROOT_LABEL } from '../../lib/tagConstants';
 import { NOTE_ROW_MENU_LABEL } from '../../lib/noteRowConstants';

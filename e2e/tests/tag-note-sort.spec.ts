@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './fixtures';
 import { NOTE_SORT_DIR_LABELS, NOTE_SORT_FIELD_DEFAULT, NOTE_SORT_FIELDS, noteSortFieldLabel } from '../../lib/noteSort';
 import { PHONE_VIEWPORT, apiCreate, deleteAllNotes, watchForHydrationErrors } from './helpers';
 import { currentLabel } from './tagLocators';

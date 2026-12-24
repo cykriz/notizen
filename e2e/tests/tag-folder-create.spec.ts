@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './fixtures';
 import { CANCEL_LABEL, CREATE_LABEL, DEFAULT_NOTE_TITLE, FAILED_SYNC_TAG, NEW_FOLDER_LABEL } from '../../lib/constants';
 import {
   FOLDER_NAME_PLACEHOLDER,

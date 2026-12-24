@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 import { apiCreate, createNote, deleteAllNotes, deleteAllTodos, noteIdFromUrl } from './helpers';
 import { QUADRANT } from '../../lib/constants';
 import { DRAFT_PREFIX } from '../../lib/localCache';

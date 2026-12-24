@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 import { PINNED_LABEL } from '../../lib/constants';
 import { NOTES_EMPTY_STATE, deleteAllNotes, watchForHydrationErrors } from './helpers';
 import { boxOf } from './geometry';

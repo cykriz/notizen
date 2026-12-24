@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from '@playwright/test';
+import { test, expect, type APIRequestContext } from './fixtures';
 import { TEST_API_KEY, TEST_API_SCOPE, TEST_PORT } from '../playwright.config';
 import type { Note } from '../../lib/types';
 

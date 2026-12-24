@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { TEST_API_KEY, TEST_PORT } from '../playwright.config';
 import { STUB_DOCS, STUB_TASK } from '../paperlessStub';
 import { SYNC_DONE_TITLE, SYNC_ERROR_TITLE, SYNC_IDLE_LABEL } from '../../lib/syncStatusConstants';

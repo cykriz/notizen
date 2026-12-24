@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 import { createNote, deleteAllNotes, noteIdFromUrl, watchForHydrationErrors } from './helpers';
 import { readCachedNotes } from './storageHelpers';
 

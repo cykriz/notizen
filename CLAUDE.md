@@ -11,7 +11,7 @@ Next.js 16 + React 19 + Bun + TypeScript (strict) + Tailwind v4 + shadcn/ui. Fil
 - Dev server: `bun --bun next dev`
 - Add shadcn component: `npx shadcn@latest add <name>`
 - Unit tests: `bun test` — `NOTES_ROOT` points at a temp dir, covers pure FS/logic helpers. **No vitest/Jest.**
-- E2E tests: `bun run test:e2e` (headless), `bun run test:e2e:ui` (UI mode). Browser install: `bunx playwright install chromium`. `npx` only for the test *runner* — see § Key Rules.
+- E2E tests: `bun run test:e2e` (headless), `bun run test:e2e:ui` (UI mode). Browser install: `bunx playwright install chromium`. `npx` only for the test *runner* — see § Key Rules. Specs import `test`/`expect` from `e2e/tests/fixtures.ts`, never `@playwright/test` (lint-enforced): it pins one typeface, because `system-ui` is much wider on the Linux CI runner than on macOS and width assertions would pass locally but fail in CI.
 - Git hooks live in `scripts/hooks/` and run from there — no copy in `.git/hooks`. `bun install` activates them (`prepare` sets `core.hooksPath`); `scripts/gitHooks.test.ts` fails `bun test` while they are inactive
 - CI/CD: pre-commit runs no E2E. A push to `main` runs the full suite on GitHub (`.github/workflows/ci.yml`); green → the `production` branch moves → the NAS deploys it by polling (`scripts/nas-pull-deploy.sh`, README › Automatic deploy).
 

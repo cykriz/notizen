@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './fixtures';
 import { createNoteWithTag, deleteAllNotes, waitForSave, watchForHydrationErrors } from './helpers';
 import { currentLabel } from './tagLocators';
 

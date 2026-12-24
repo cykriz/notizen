@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 import { createNote, deleteAllNotes, noteIdFromUrl } from './helpers';
 
 // The indent width is a single config key (`tabSize: 4` in components/markdownEditorSetup.ts),

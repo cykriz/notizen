@@ -139,6 +139,24 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+
+  // The spec's own `test` would run in the machine's typeface: green on macOS, red in CI.
+  {
+    files: ["e2e/tests/**/*.{spec,test}.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@playwright/test",
+              message: "Import from './fixtures' instead: it pins the typeface, so text widths match on macOS and the CI runner.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

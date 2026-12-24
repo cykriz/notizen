@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 import { OFFLINE_PATH, SW_MSG_ENSURE_PRECACHE } from '../../lib/constants';
 import { TODO_COLUMN_META } from '../../lib/todoColumns';
 import { NOTES_PATH, NOTES_PATH_PREFIX, SW_PRECACHE_PATHS, TODOS_PATH } from '../../lib/pathConstants';

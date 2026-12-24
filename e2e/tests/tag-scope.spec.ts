@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './fixtures';
 import { TEST_API_SCOPE } from '../playwright.config';
 import { deleteAllNotes, goOffline, goOnline, watchForHydrationErrors } from './helpers';
 

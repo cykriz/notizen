@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { TEST_FONT, test, expect } from './fixtures';
 import { TEST_USER } from '../playwright.config';
 import { NOTES_EMPTY_STATE, PHONE_VIEWPORT, createNote } from './helpers';
 
@@ -11,6 +11,11 @@ test.describe('Smoke Tests', () => {
     await page.goto('/notes');
     await expect(page).toHaveURL('/notes');
     await expect(page.getByText(NOTES_EMPTY_STATE)).toBeVisible();
+  });
+
+  test('the page renders in the pinned test typeface', async ({ page }) => {
+    await page.goto('/notes');
+    await expect(page.locator('body')).toHaveCSS('font-family', TEST_FONT);
   });
 
   test('corner glow overlay never intercepts input and stays below dialogs', async ({ page }) => {

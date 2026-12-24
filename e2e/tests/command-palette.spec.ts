@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './fixtures';
 import { noteCreateLabel } from '../../lib/paletteConstants';
 import { tagCreateLabel } from '../../lib/tagConstants';
 import { NOTES_EMPTY_STATE, PHONE_VIEWPORT, deleteAllNotes, waitForAppHydrated, watchForHydrationErrors } from './helpers';

@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './fixtures';
 import { apiCreate, deleteAllNotes, waitForAppHydrated } from './helpers';
 import { currentLabel, folderRow } from './tagLocators';
 import { TAG_BREADCRUMB_TO_ROOT_LABEL, tagBreadcrumbJumpLabel } from '../../lib/tagConstants';
