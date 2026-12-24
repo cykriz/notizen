@@ -1,7 +1,7 @@
 import { test, expect, type Locator, type Page } from './fixtures';
 import { noteCreateLabel } from '../../lib/paletteConstants';
 import { tagCreateLabel } from '../../lib/tagConstants';
-import { NOTES_EMPTY_STATE, PHONE_VIEWPORT, deleteAllNotes, waitForAppHydrated, watchForHydrationErrors } from './helpers';
+import { NOTES_EMPTY_STATE, PHONE_VIEWPORT, deleteAllNotes, mainNav, navTab, waitForAppHydrated, watchForHydrationErrors } from './helpers';
 import { currentLabel } from './tagLocators';
 import { boxOf } from './geometry';
 
@@ -71,16 +71,6 @@ function searchButton(page: Page): Locator {
  *  opens it on its own; only the tap on the active bottom-nav tab or Mod+B does. */
 function mobileSidebar(page: Page): Locator {
   return page.locator('[data-slot=sidebar][data-mobile=true]');
-}
-
-/** The bottom bar itself. */
-function mainNav(page: Page): Locator {
-  return page.getByRole('navigation', { name: 'Hauptnavigation' });
-}
-
-/** A bottom-nav tab, scoped to the bar: "Notizen" also names rows inside the sidebar sheet. */
-function navTab(page: Page, label: string): Locator {
-  return mainNav(page).getByRole('button', { name: label, exact: true });
 }
 
 /** Create a note through the API — far faster than driving the editor, and the only way to

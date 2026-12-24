@@ -96,7 +96,7 @@ export function TodoDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Everything stays visible: only the description gives way, down to its minimum height.
           On screens too short even for that the fields scroll between title and buttons. */}
-      <DialogContent className="flex max-h-[90dvh] flex-col">
+      <DialogContent className="flex max-h-[90dvh] flex-col in-data-keyboard-open:max-h-full">
         <form
           className="flex min-h-0 flex-col gap-4"
           onSubmit={(e) => {

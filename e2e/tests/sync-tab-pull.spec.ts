@@ -1,5 +1,5 @@
 import { test, expect, type Page } from './fixtures';
-import { PHONE_VIEWPORT, deleteAllNotes, deleteAllTodos, apiCreate, goOffline, goOnline, waitForAppHydrated } from './helpers';
+import { PHONE_VIEWPORT, deleteAllNotes, deleteAllTodos, apiCreate, goOffline, goOnline, navTab, waitForAppHydrated } from './helpers';
 import { QUADRANT } from '../../lib/constants';
 
 /**
@@ -15,12 +15,6 @@ import { QUADRANT } from '../../lib/constants';
 
 function sidebarTab(page: Page, label: string) {
   return page.locator('[data-sidebar="header"]').getByRole('link', { name: label, exact: true });
-}
-
-function bottomTab(page: Page, label: string) {
-  return page
-    .getByRole('navigation', { name: 'Hauptnavigation' })
-    .getByRole('button', { name: label, exact: true });
 }
 
 async function apiRename(page: Page, path: string, title: string): Promise<void> {
@@ -95,7 +89,7 @@ test.describe('Tab tap pulls', () => {
 
     await apiRename(page, `/api/notes/${noteId}`, 'Notiz von anderswo');
     // Active tab: opens the sidebar sheet, whose list must already be fresh.
-    await bottomTab(page, 'Notizen').click();
+    await navTab(page, 'Notizen').click();
 
     await expect(page.getByRole('link', { name: 'Notiz von anderswo' })).toBeVisible({ timeout: 10_000 });
   });

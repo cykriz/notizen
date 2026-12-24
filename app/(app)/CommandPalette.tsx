@@ -188,9 +188,9 @@ export function CommandPalette({ notes, todos, open, onOpenChange }: CommandPale
       description="Suche nach Notizen, Aufgaben oder Tags…"
       showCloseButton={false}
       // Top-anchored below lg, centred from lg up: on a phone the on-screen keyboard covers the
-      // lower half of the viewport, and DialogContent's own `top-1/2` put the result list behind it.
+      // lower half of the viewport, and a fixed top edge keeps the input still while results come and go.
       // `lg` is the same 1024px boundary as `MOBILE_BREAKPOINT` in hooks/use-mobile.ts.
-      className="top-4 translate-y-0 lg:top-1/2 lg:-translate-y-1/2"
+      className="mt-0 lg:mt-auto"
     >
       <CommandPaletteContent notes={notes} todos={todos} onClose={handleClose} />
     </CommandDialog>

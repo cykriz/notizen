@@ -12,7 +12,17 @@ const eslintConfig = defineConfig([
   // (incl. real `any`-unsafety in the SW message handler) accumulated unseen —
   // the same blind spot the root tsconfig had for typechecking. `projectService`
   // resolves both via their own tsconfig.json, so no extra config is needed.
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  // The E2E run creates and deletes its directories while a commit may be linting: a directory that
+  // vanishes mid-walk crashes ESLint with ENOENT.
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    ".test-notes-*/**",
+    "e2e/test-results/**",
+    "e2e/playwright-report/**",
+  ]),
 
   ...tseslint.configs.strictTypeChecked.map((cfg) => ({
     ...cfg,

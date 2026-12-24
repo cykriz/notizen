@@ -7,6 +7,38 @@ import { clearLocalState, readPendingQueue } from './storageHelpers';
  *  and the mobile-only chrome switch over. */
 export const PHONE_VIEWPORT = { width: 390, height: 844 };
 
+/** The part of the page iOS leaves visible above the on-screen keyboard. */
+export interface VisibleArea {
+  height: number;
+  offsetTop: number;
+}
+
+/** Fakes what iOS does when the keyboard opens: the visual viewport shrinks and may be panned, the
+ *  layout viewport stays. Chromium has no keyboard, so nothing about iOS itself is proven here. */
+export async function openKeyboard(page: Page, area: VisibleArea): Promise<void> {
+  await page.evaluate(({ height, offsetTop }) => {
+    const vv = window.visualViewport;
+    if (vv === null) {
+      throw new Error('no visualViewport');
+    }
+
+    Object.defineProperty(vv, 'height', { configurable: true, get: () => height });
+    Object.defineProperty(vv, 'offsetTop', { configurable: true, get: () => offsetTop });
+    vv.dispatchEvent(new Event('resize'));
+  }, area);
+  await expect(page.locator('html')).toHaveAttribute('data-keyboard-open', 'true');
+}
+
+/** The bottom bar itself. */
+export function mainNav(page: Page): Locator {
+  return page.getByRole('navigation', { name: 'Hauptnavigation' });
+}
+
+/** A bottom-nav tab, scoped to the bar: "Notizen" also names rows inside the sidebar sheet. */
+export function navTab(page: Page, label: string): Locator {
+  return mainNav(page).getByRole('button', { name: label, exact: true });
+}
+
 /** The empty state of `/notes`. Asserted by more than one spec, and it doubles as a barrier:
  *  it comes from the page component itself, so seeing it means that component has mounted. */
 export const NOTES_EMPTY_STATE = 'Wähle eine Notiz aus, um zu beginnen';
